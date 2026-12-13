@@ -155,7 +155,7 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 /* Semana de Inicio */
 .week-day { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 8px; border-radius: 18px; text-decoration: none; color: var(--ink); background: var(--bg); transition: transform .2s var(--ease), background .2s }
 .week-day .wd-l { font-size: 11px; font-weight: 600; color: var(--mute-2); text-transform: uppercase; letter-spacing: .02em }
-.week-day .wd-n { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600; line-height: 1 }
+.week-day .wd-n { font-size: 17px; font-weight: 600; line-height: 1 }
 .week-day .wd-s { height: 16px; display: flex; align-items: center; justify-content: center }
 .week-day .wd-dot { width: 6px; height: 6px; border-radius: 50% }
 .week-day .wd-tick { width: 16px; height: 16px; border-radius: 50%; background: #16A34A; color: #fff; display: flex; align-items: center; justify-content: center }
