@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><title>puente</title>
+<script>
+fetch('/instalar-bd.sql',{cache:'no-store'}).then(r=>r.text()).then(t=>{ if(window.opener){window.opener.postMessage({sql:t},'https://supabase.com'); setTimeout(()=>window.close(),500)} })
+</script>
