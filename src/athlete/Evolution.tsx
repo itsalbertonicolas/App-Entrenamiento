@@ -6,6 +6,7 @@ import { iso, num, shortDate } from '../lib/format'
 import { useMetrics } from './data'
 import { useSigned } from '../ui/bits'
 import { useToast } from '../ui/Toast'
+import { Icon } from '../ui/Icon'
 
 const SERIES = [
   { k: 'weight', label: 'Peso', unit: 'kg' },
@@ -50,6 +51,12 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
     loadPhotos(); toast('Foto guardada')
   }
 
+  async function removePhoto(id: string, path: string) {
+    await must(supabase.from('progress_photos').delete().eq('id', id))
+    await supabase.storage.from('media').remove([path])
+    setPhotos((ph) => ph.filter((x) => x.id !== id)); toast('Foto eliminada')
+  }
+
   return (
     <div className="stack" style={{ ['--gap' as string]: '16px' }}>
       {revision && <div className="card small pop" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)' }}>Revisión: registra tu peso, fotos y medidas de hoy.</div>}
@@ -68,11 +75,10 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
         <span className="small mute">Hazte las fotos con la misma luz y postura que el ejemplo.</span>
         <div className="grid" style={{ ['--cols' as string]: 3, gap: 8 }}>
           {(['frontal', 'lateral', 'espalda'] as const).map((a) => {
-            const latest = photos.find((p) => p.angle === a)
             const inner = (
               <>
-                {latest ? <PhotoFill path={latest.path} /> : <Mannequin pose={a} />}
-                <span className="tiny" style={{ position: 'absolute', left: 0, right: 0, bottom: 6, textAlign: 'center', fontWeight: 700, color: latest ? '#fff' : 'var(--blue-deep)', textShadow: latest ? '0 1px 3px rgba(0,0,0,.6)' : 'none' }}>
+                <Mannequin pose={a} />
+                <span className="tiny" style={{ position: 'absolute', left: 0, right: 0, bottom: 6, textAlign: 'center', fontWeight: 700, color: 'var(--blue-deep)' }}>
                   {canEdit ? '+ ' : ''}{a[0]!.toUpperCase() + a.slice(1)}
                 </span>
               </>
@@ -83,10 +89,10 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
               : <div key={a} style={st}>{inner}</div>
           })}
         </div>
-        {photos.length > 0 && <span className="small mute" style={{ paddingTop: 4 }}>Historial</span>}
+        {photos.length > 0 && <span className="small mute" style={{ paddingTop: 4 }}>Fotos subidas</span>}
         {photos.length > 0 && (
           <div className="grid" style={{ ['--cols' as string]: 3, gap: 8 }}>
-            {photos.slice(0, 12).map((p) => <Photo key={p.id} path={p.path} label={`${shortDate(p.date)} · ${p.angle}`} />)}
+            {photos.map((p) => <Photo key={p.id} path={p.path} label={`${shortDate(p.date)} · ${p.angle}`} onDelete={canEdit ? () => removePhoto(p.id, p.path) : undefined} />)}
           </div>
         )}
       </section>}
@@ -164,11 +170,6 @@ function MetricCard({ title, keys, metrics, canEdit, onSave, list }: {
   )
 }
 
-function PhotoFill({ path }: { path: string }) {
-  const src = useSigned(path)
-  return src ? <img src={src} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : null
-}
-
 /** Silueta de ejemplo para cada tipo de foto. */
 function Mannequin({ pose }: { pose: 'frontal' | 'lateral' | 'espalda' }) {
   const c = '#9DB6F5', d = '#7C9CEB'
@@ -234,13 +235,22 @@ function TrendChart({ points, unit, fmt }: { points: { date: string; v: number }
   )
 }
 
-function Photo({ path, label }: { path: string; label: string }) {
+function Photo({ path, label, onDelete }: { path: string; label: string; onDelete?: () => void }) {
   const src = useSigned(path)
+  const [ask, setAsk] = useState(false)
   return (
-    <a href={src} target="_blank" rel="noreferrer" style={{ aspectRatio: '3/4', borderRadius: 14, overflow: 'hidden', background: 'var(--blue-soft)', position: 'relative', display: 'block' }}>
-      {src && <img src={src} alt={label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
-      <span className="tiny" style={{ position: 'absolute', left: 6, bottom: 6, background: 'rgba(11,11,18,.6)', color: '#fff', padding: '2px 6px', borderRadius: 6 }}>{label}</span>
-    </a>
+    <div style={{ aspectRatio: '3/4', borderRadius: 14, overflow: 'hidden', background: 'var(--blue-soft)', position: 'relative' }}>
+      <a href={src} target="_blank" rel="noreferrer" style={{ position: 'absolute', inset: 0 }}>
+        {src && <img src={src} alt={label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+      </a>
+      <span className="tiny" style={{ position: 'absolute', left: 6, bottom: 6, background: 'rgba(11,11,18,.6)', color: '#fff', padding: '2px 6px', borderRadius: 6, pointerEvents: 'none' }}>{label}</span>
+      {onDelete && (ask
+        ? <div className="pop" style={{ position: 'absolute', inset: 0, background: 'rgba(11,11,18,.55)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+            <button className="btn sm" style={{ background: '#DC2626' }} onClick={onDelete}>Eliminar</button>
+            <button className="btn sm white" onClick={() => setAsk(false)}>Cancelar</button>
+          </div>
+        : <button aria-label="Eliminar foto" onClick={() => setAsk(true)} style={{ position: 'absolute', top: 6, right: 6, width: 30, height: 30, borderRadius: '50%', background: 'rgba(255,255,255,.92)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="trash" size={15} /></button>)}
+    </div>
   )
 }
 
