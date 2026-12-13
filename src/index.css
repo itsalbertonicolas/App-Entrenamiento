@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
   --ink: #0B0B12; --ink-2: #1A1C24; --ink-3: #24262F;
@@ -20,7 +20,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 input, textarea, select { font: inherit; color: inherit }
 a { color: var(--blue) }
 h1, h2, h3 { margin: 0 }
-.display { font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; letter-spacing: -.01em }
+.display { font-family: Inter, system-ui, sans-serif; font-weight: 700; letter-spacing: -.02em }
 .h1 { font-size: 28px } .h2 { font-size: 18px; font-weight: 600 }
 .mute { color: var(--mute) } .small { font-size: 12px } .tiny { font-size: 11px }
 .stack { display: flex; flex-direction: column; gap: var(--gap, 12px) }
