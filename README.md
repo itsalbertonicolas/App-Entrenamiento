@@ -1,0 +1,45 @@
+# Entrena · app de entrenamiento
+
+App web instalable (PWA) para entrenador y clientes. Funciona en iPhone, Android y ordenador
+sin pasar por las tiendas de apps y sin coste.
+
+- **Cliente:** inicio con resumen semanal, agenda, entrenos con registro de kg / reps / RIR / notas,
+  temporizador de descanso y tabata, evolución (peso, medidas, pasos, fotos), mensajes con
+  texto, audio, fotos y vídeos, y perfil con notificaciones configurables.
+- **Entrenador (en la misma app):** panel de cumplimiento por clientes, invitaciones por enlace,
+  fichas de cliente (formulario inicial, agenda, entrenos, evolución, archivos, mensajes, pagos),
+  correcciones con aviso al cliente, programas en calendario, entrenamientos, biblioteca de
+  ejercicios (empieza vacía), recursos (PDF y vídeos) y estadísticas de negocio.
+  El entrenador también puede asignarse programas a sí mismo y entrenar desde "Mi entreno".
+
+Tecnología: React + Vite (PWA) y Supabase (base de datos, cuentas, archivos y tiempo real).
+
+## Puesta en marcha
+
+1. **Supabase** (gratis): crea un proyecto en https://supabase.com.
+   - En *SQL Editor*, pega y ejecuta `supabase/migrations/0001_init.sql`.
+   - En *Authentication → URL Configuration*, pon como *Site URL* la dirección de la app
+     (por ejemplo `https://tu-app.vercel.app`) y añádela también en *Redirect URLs*.
+   - En *Project Settings → API* copia la *Project URL* y la *anon public key*.
+2. **Variables:** copia `.env.example` a `.env` y pega esos dos valores.
+3. **Publicar** (gratis): importa el repositorio en https://vercel.com, añade las dos variables
+   `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` y despliega.
+4. **Tu cuenta de entrenador:** entra en la app, crea tu cuenta y ejecuta
+   `supabase/hacerme_entrenador.sql` (con tu correo) en el SQL Editor. Vuelve a entrar.
+5. **Instalar en el móvil:** abre la web y usa "Añadir a pantalla de inicio" (Safari) o
+   "Instalar app" (Chrome).
+
+## Desarrollo
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build
+```
+
+## Pendiente para siguientes fases
+
+- Notificaciones push con la app cerrada (ahora llegan con la app abierta o en segundo plano reciente).
+- Cobro de suscripciones (Stripe) cuando haya alta de autónomo. Ahora los pagos se registran a mano.
+- Conexión con Apple Salud / Google Fit para los pasos (ahora se apuntan a mano).
+- Varios entrenadores (la base de datos ya lo permite).
