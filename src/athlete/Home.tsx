@@ -45,7 +45,7 @@ export default function Home() {
             <h1 className="display" style={{ fontSize: 22 }}>Tu semana</h1>
             <span className="small mute" style={{ lineHeight: 1.4 }}>
               {adh.planned === 0 ? 'Tu entrenador aún no te ha asignado tareas esta semana.'
-                : `${adh.done} de ${adh.planned} tareas hechas.` + (remaining.length ? ` Te quedan ${remaining.length} entrenos.` : ' ¡Semana completa!')}
+                : `${adh.done} de ${adh.planned} tareas hechas.` + (remaining.length ? (remaining.length === 1 ? ' Te queda 1 entreno.' : ` Te quedan ${remaining.length} entrenos.`) : ' ¡Semana completa!')}
             </span>
           </div>
         </div>
@@ -55,12 +55,16 @@ export default function Home() {
             const di = (items ?? []).filter((x) => x.date === d && x.kind !== 'rest')
             const done = di.length > 0 && di.every((x) => x.done_at)
             const planned = di.length > 0
+            const isToday = d === today, past = d < today
             return (
-              <Link key={l} to={`/agenda?d=${d}`} className="stack press" style={{ ['--gap' as string]: '6px', alignItems: 'center', textDecoration: 'none', color: 'var(--ink)' }}>
-                <span className="tiny mute">{l}</span>
-                <span style={{ width: 34, height: 34, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600,
-                  background: done ? '#16A34A' : d === today ? 'var(--blue-soft)' : 'transparent', border: planned && !done ? '1.5px dashed var(--blue)' : d === today ? '1.5px solid var(--blue)' : '1.5px solid transparent',
-                  color: done ? '#fff' : planned ? 'var(--blue)' : 'var(--mute-2)' }}>{done ? <Icon name="check" size={18} /> : addDays(ws, i).getDate()}</span>
+              <Link key={l} to={`/agenda?d=${d}`} className={'week-day press' + (isToday ? ' today' : '')} aria-label={`${l} ${addDays(ws, i).getDate()}${done ? ', completado' : planned ? ', con entreno' : ''}${isToday ? ', hoy' : ''}`}>
+                <span className="wd-l">{isToday ? 'Hoy' : l}</span>
+                <span className="wd-n">{addDays(ws, i).getDate()}</span>
+                <span className="wd-s">
+                  {done ? <span className="wd-tick"><Icon name="check" size={11} stroke={3.2} /></span>
+                    : planned ? <span className="wd-dot" style={{ background: isToday ? '#fff' : past ? 'var(--warn)' : 'var(--blue)' }} />
+                    : null}
+                </span>
               </Link>
             )
           })}
