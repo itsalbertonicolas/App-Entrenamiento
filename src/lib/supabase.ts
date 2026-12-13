@@ -39,7 +39,23 @@ export async function signedUrl(path: string) {
   return data?.signedUrl ?? ''
 }
 
+/** Reduce las fotos antes de subirlas (máx. 1600 px, JPEG) para ahorrar espacio. Si algo falla, sube el original. */
+export async function shrinkImage(file: Blob, max = 1600, quality = 0.82): Promise<Blob> {
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type) || file.size < 350_000) return file
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height))
+    const c = document.createElement('canvas')
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k)
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+    bmp.close()
+    const out = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/jpeg', quality))
+    return out && out.size < file.size ? out : file
+  } catch { return file }
+}
+
 export async function upload(path: string, file: Blob) {
-  await must(supabase.storage.from('media').upload(path, file, { upsert: false }))
+  const body = await shrinkImage(file)
+  await must(supabase.storage.from('media').upload(path, body, { upsert: false, contentType: body.type || undefined }))
   return path
 }
