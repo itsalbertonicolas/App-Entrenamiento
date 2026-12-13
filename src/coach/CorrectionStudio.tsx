@@ -22,6 +22,7 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
   const strokes = useRef<Stroke[]>([])
   const drawing = useRef<Stroke | null>(null)
   const sized = useRef(false)
+  const tick = useRef(0)
   const [, force] = useState(0)
   const [tool, setTool] = useState<Stroke['tool']>('line')
   const [color, setColor] = useState(COLORS[0]!)
@@ -58,6 +59,9 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
           else P.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)))
           g.stroke(); g.shadowBlur = 0
         }
+        // píxel casi invisible que cambia en cada fotograma: el iPhone deja de grabar imagen si el dibujo no cambia (vídeo en pausa)
+        tick.current = (tick.current + 1) % 2
+        g.fillStyle = tick.current ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.02)'; g.fillRect(c.width - 1, c.height - 1, 1, 1)
         setT((old) => (Math.abs(old - v.currentTime) > 0.03 ? v.currentTime : old))
       }
       raf = requestAnimationFrame(loop)
@@ -103,7 +107,7 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
         const blob = new Blob(chunks, { type: (r.mimeType || mime || 'video/webm').split(';')[0] })
         setResult({ blob, url: URL.createObjectURL(blob) })
       }
-      r.start(1000)
+      r.start() // sin trozos: en el iPhone los trozos dejan el vídeo cortado
       setElapsed(0); setRec({ r, mic, start: Date.now() })
     } catch { toast('No se pudo usar el micrófono. Revisa los permisos del navegador.') }
   }
@@ -156,7 +160,7 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
                 style={{ display: 'block', maxWidth: '100%', maxHeight: '58vh', width: 'auto', height: 'auto', touchAction: 'none', cursor: 'crosshair' }} />
               {rec && <span className="pop" style={{ position: 'absolute', top: 10, left: 10, background: '#DC2626', color: '#fff', padding: '4px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700 }}>● REC {mmss(elapsed)}</span>}
             </div>
-            <video ref={video} src={src} playsInline muted preload="auto" crossOrigin="anonymous" style={{ display: 'none' }}
+            <video ref={video} src={src} playsInline muted preload="auto" crossOrigin="anonymous" style={{ position: 'fixed', left: 0, top: 0, width: 2, height: 2, opacity: 0, pointerEvents: 'none' }}
               onLoadedMetadata={(e) => setDur(e.currentTarget.duration)} onEnded={() => setPlaying(false)} />
 
             <input type="range" min={0} max={dur || 0} step={0.01} value={t} onChange={(e) => seek(Number(e.target.value))} aria-label="Posición del vídeo" style={{ width: '100%', accentColor: '#3B82F6' }} />
