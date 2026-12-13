@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { SessionProvider, useSession } from './lib/session'
-import { configured } from './lib/supabase'
+import { configured, supabase } from './lib/supabase'
 import { ToastProvider, useToast } from './ui/Toast'
 import { useLiveNotifications } from './lib/notify'
 import { Loading } from './ui/bits'
@@ -38,7 +38,13 @@ function Gate({ children }: { children: ReactNode }) {
   useLiveNotifications(profile?.id, toast)
   if (loading) return <Loading />
   if (!session) return <Login />
-  if (!profile) return <Loading />
+  if (!profile) return (
+    <div className="phone page empty" style={{ paddingTop: 80 }}>
+      No se ha podido cargar tu perfil.<br /><br />
+      <button className="btn" onClick={() => location.reload()}>Reintentar</button>{' '}
+      <button className="btn ghost" onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
+    </div>
+  )
   if (profile.role === 'client' && !profile.coach_id && !loc.pathname.startsWith('/bienvenida'))
     return <div className="phone page empty" style={{ paddingTop: 80 }}>Tu cuenta aún no está vinculada a un entrenador.<br />Abre el enlace de invitación que te enviaron.</div>
   return <>{children}</>

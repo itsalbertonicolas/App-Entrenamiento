@@ -13,14 +13,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async (s: Session | null) => {
     setSession(s)
     if (!s) { setProfile(null); setLoading(false); return }
-    const { data } = await supabase.from('profiles').select('*').eq('id', s.user.id).single()
+    const { data } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()
     setProfile(data as Profile | null)
     setLoading(false)
   }, [])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => load(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { load(s) })
+    // No se puede consultar Supabase dentro de este aviso (se bloquea): lo dejamos para justo después.
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { setTimeout(() => { load(s) }, 0) })
     return () => sub.subscription.unsubscribe()
   }, [load])
 
