@@ -101,7 +101,7 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); z-index: 50; background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 14px; font-size: 13px; font-weight: 500; box-shadow: 0 10px 30px rgba(11,11,18,.25); max-width: calc(100vw - 32px) }
 
 /* Panel del entrenador: barra lateral en escritorio, pestañas en móvil */
-.coach { display: flex; position: fixed; inset: 0 }
+.coach { display: flex; position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, 100%) }
 .coach-side { width: 240px; flex-shrink: 0; background: var(--ink); color: #fff; padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto }
 .coach-side a { color: #A9AFBF; text-decoration: none; padding: 11px 12px; border-radius: 12px; font-size: 14px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; transition: background .2s, color .2s }
 .coach-side a.active { background: #1F2330; color: #fff }
@@ -125,8 +125,8 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
 
 /* Marco de la app: la parte de arriba se desliza, las pestañas de abajo quedan siempre fijas */
-.app-shell { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg) }
-.shell-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain }
+.app-shell { position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, 100%); display: flex; flex-direction: column; background: var(--bg) }
+.shell-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain }
 .shell-inner { max-width: 520px; margin: 0 auto; width: 100%; padding-bottom: 12px }
 .app-shell > .tabbar, .coach > .tabbar { position: relative; left: auto; bottom: auto; transform: none; flex-shrink: 0; margin: 0 auto; max-width: none }
 .app-shell > .tabbar > a, .coach > .tabbar > a { max-width: 130px; justify-self: center; width: 100% }
@@ -145,8 +145,8 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .fab { position: absolute; right: max(18px, calc(50% - 260px + 18px)); bottom: calc(72px + env(safe-area-inset-bottom) + 18px); width: 58px; height: 58px; border-radius: 50%;
   background: var(--blue); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 24px rgba(37,99,235,.38); z-index: 25; transition: transform .2s var(--ease) }
 .fab:active { transform: scale(.92) }
-.modal-back { position: fixed; inset: 0; z-index: 40; background: rgba(11,11,18,.4); display: flex; align-items: flex-end; justify-content: center; animation: fade .25s both }
-.modal { background: #fff; width: 100%; max-width: 520px; max-height: 92dvh; overflow-y: auto; overflow-x: hidden; border-radius: 26px 26px 0 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)) }
+.modal-back { position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, 100%); z-index: 40; background: rgba(11,11,18,.4); display: flex; align-items: flex-end; justify-content: center; animation: fade .25s both }
+.modal { background: #fff; width: 100%; max-width: 520px; max-height: calc(var(--vv-h, 100dvh) - 24px); overflow-y: auto; overflow-x: hidden; border-radius: 26px 26px 0 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)) }
 @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
 .slide-l { animation: slideL .35s var(--ease) both } .slide-r { animation: slideR .35s var(--ease) both }
 @keyframes slideL { from { opacity: 0; transform: translateX(40px) } to { opacity: 1; transform: none } }

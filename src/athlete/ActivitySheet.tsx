@@ -49,7 +49,7 @@ export default function ActivitySheet({ athleteId, date, onClose }: { athleteId:
             {ACTIVITY_TYPES.map((k) => <button key={k} className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{k}</button>)}
           </div>
           {HINT[kind] && <span className="small mute pop">{HINT[kind]}</span>}
-          {kind === 'Otro' && <input className="input pop" style={{ textAlign: "center" }} placeholder="¿Qué actividad?" value={other} onChange={(e) => setOther(e.target.value)} />}
+          {kind === 'Otro' && <input className="input" placeholder="¿Qué actividad?" value={other} onChange={(e) => setOther(e.target.value)} />}
         </div>
 
         <div className="field"><label htmlFor="ac-t">Duración (minutos)</label>
