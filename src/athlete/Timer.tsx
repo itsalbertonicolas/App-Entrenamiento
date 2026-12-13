@@ -60,35 +60,35 @@ export const Timer = forwardRef<TimerHandle>(function Timer(_, ref) {
   const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0')
   const total = mode === 'rest' ? rest : phase.work ? tab.work : tab.off
   return (
-    <section className="card dark stack" style={{ ['--gap' as string]: '12px', borderRadius: 24, position: 'relative', overflow: 'hidden' }} aria-label="Temporizador">
-      <div style={{ position: 'absolute', left: 0, bottom: 0, height: 3, background: 'var(--blue-2)', width: `${total ? (left / total) * 100 : 0}%`, transition: 'width .25s linear' }} />
+    <section className="card stack" style={{ ['--gap' as string]: '12px', borderRadius: 24, position: 'relative', overflow: 'hidden' }} aria-label="Temporizador">
+      <div style={{ position: 'absolute', left: 0, bottom: 0, height: 3, background: 'var(--blue)', width: `${total ? (left / total) * 100 : 0}%`, transition: 'width .25s linear' }} />
       <div className="row">
-        <div className="seg" style={{ background: 'var(--ink-3)' }}>
-          <button aria-pressed={mode === 'rest'} onClick={() => switchMode('rest')} style={mode === 'rest' ? {} : { color: '#A9AFBF' }}>Descanso</button>
-          <button aria-pressed={mode === 'tabata'} onClick={() => switchMode('tabata')} style={mode === 'tabata' ? {} : { color: '#A9AFBF' }}>Tabata</button>
+        <div className="seg">
+          <button aria-pressed={mode === 'rest'} onClick={() => switchMode('rest')} style={mode === 'rest' ? {} : {}}>Descanso</button>
+          <button aria-pressed={mode === 'tabata'} onClick={() => switchMode('tabata')} style={mode === 'tabata' ? {} : {}}>Tabata</button>
         </div>
         <span className="grow" />
-        <span className="small" style={{ color: '#A9AFBF' }}>{mode === 'rest' ? 'Se inicia al marcar una serie' : `${phase.work ? 'Trabajo' : 'Descanso'} · ${phase.round}/${tab.rounds}`}</span>
+        <span className="small mute">{mode === 'rest' ? 'Se inicia al marcar una serie' : `${phase.work ? 'Trabajo' : 'Descanso'} · ${phase.round}/${tab.rounds}`}</span>
       </div>
       <div className="row between">
         <span className="display" style={{ fontSize: 48, letterSpacing: -1, fontVariantNumeric: 'tabular-nums' }} aria-live="off">{mm}:{ss}</span>
         <div className="row" style={{ ['--gap' as string]: '8px' }}>
-          <button className="avatar press" style={{ width: 46, height: 46, background: 'var(--ink-3)' }} onClick={reset} aria-label="Reiniciar"><Icon name="reset" size={18} /></button>
-          <button className="avatar press" style={{ width: 46, height: 46, background: 'var(--blue-2)' }} onClick={toggle} aria-label={running ? 'Pausar' : 'Iniciar'}><Icon name={running ? 'pause' : 'play'} fill size={18} /></button>
+          <button className="avatar press" style={{ width: 46, height: 46, background: 'var(--line-2)', color: 'var(--ink)' }} onClick={reset} aria-label="Reiniciar"><Icon name="reset" size={18} /></button>
+          <button className="avatar press" style={{ width: 46, height: 46, background: 'var(--blue)', color: '#fff' }} onClick={toggle} aria-label={running ? 'Pausar' : 'Iniciar'}><Icon name={running ? 'pause' : 'play'} fill size={18} /></button>
         </div>
       </div>
       {mode === 'rest' ? (
         <div className="row" style={{ ['--gap' as string]: '6px' }}>
           {[60, 90, 120, 180].map((v) => (
-            <button key={v} className="press grow" style={{ padding: '8px 0', borderRadius: 12, fontSize: 12, fontWeight: 600, background: rest === v ? 'var(--blue-2)' : 'var(--ink-3)' }}
+            <button key={v} className="press grow" style={{ padding: '8px 0', borderRadius: 12, fontSize: 12, fontWeight: 600, background: rest === v ? 'var(--blue)' : 'var(--line-2)', color: rest === v ? '#fff' : 'var(--ink)' }}
               onClick={() => { setRest(v); setLeft(v); setRunning(false) }}>{v < 120 ? `${v} s` : `${v / 60} min`}</button>
           ))}
         </div>
       ) : (
         <div className="grid" style={{ ['--cols' as string]: 3, gap: 6 }}>
           {([['work', 'Trabajo (s)'], ['off', 'Descanso (s)'], ['rounds', 'Rondas']] as const).map(([k, l]) => (
-            <label key={k} className="stack tiny" style={{ ['--gap' as string]: '4px', color: '#A9AFBF' }}>{l}
-              <input className="input" inputMode="numeric" value={tab[k]} style={{ height: 38, background: 'var(--ink-3)', border: 0, color: '#fff', textAlign: 'center' }}
+            <label key={k} className="stack tiny" style={{ ['--gap' as string]: '4px', color: 'var(--mute)' }}>{l}
+              <input className="input" inputMode="numeric" value={tab[k]} style={{ height: 38, background: 'var(--line-2)', border: 0, textAlign: 'center' }}
                 onChange={(e) => { const v = Math.max(1, Number(e.target.value) || 1); setTab({ ...tab, [k]: v }); if (!running && k === 'work') setLeft(v) }} />
             </label>
           ))}

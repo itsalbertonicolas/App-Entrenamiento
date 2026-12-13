@@ -38,12 +38,12 @@ export default function Home() {
 
   return (
     <main className="page stack" style={{ ['--gap' as string]: '18px' }}>
-      <section className="card dark stack enter" style={{ ['--gap' as string]: '18px', borderRadius: 26 }}>
+      <section className="card stack enter" style={{ ['--gap' as string]: '18px', borderRadius: 26 }}>
         <div className="row" style={{ ['--gap' as string]: '18px' }}>
           <Ring pct={adh.pct} label={`Cumplimiento semanal ${Math.round(adh.pct)}%`} />
           <div className="stack" style={{ ['--gap' as string]: '4px' }}>
             <h1 className="display" style={{ fontSize: 22 }}>Tu semana</h1>
-            <span className="small" style={{ color: '#A9AFBF', lineHeight: 1.4 }}>
+            <span className="small mute" style={{ lineHeight: 1.4 }}>
               {adh.planned === 0 ? 'Tu entrenador aún no te ha asignado tareas esta semana.'
                 : `${adh.done} de ${adh.planned} tareas hechas.` + (remaining.length ? ` Te quedan ${remaining.length} entrenos.` : ' ¡Semana completa!')}
             </span>
@@ -56,11 +56,11 @@ export default function Home() {
             const done = di.length > 0 && di.every((x) => x.done_at)
             const planned = di.length > 0
             return (
-              <Link key={l} to={`/agenda?d=${d}`} className="stack press" style={{ ['--gap' as string]: '6px', alignItems: 'center', textDecoration: 'none', color: '#fff' }}>
-                <span className="tiny" style={{ color: '#A9AFBF' }}>{l}</span>
+              <Link key={l} to={`/agenda?d=${d}`} className="stack press" style={{ ['--gap' as string]: '6px', alignItems: 'center', textDecoration: 'none', color: 'var(--ink)' }}>
+                <span className="tiny mute">{l}</span>
                 <span style={{ width: 34, height: 34, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600,
-                  background: done ? 'var(--blue-2)' : 'transparent', border: planned && !done ? '1.5px dashed var(--blue-2)' : d === today ? '1.5px solid #fff' : '1.5px solid transparent',
-                  color: planned || done ? '#fff' : '#8A90A0' }}>{addDays(ws, i).getDate()}</span>
+                  background: done ? '#16A34A' : d === today ? 'var(--blue-soft)' : 'transparent', border: planned && !done ? '1.5px dashed var(--blue)' : d === today ? '1.5px solid var(--blue)' : '1.5px solid transparent',
+                  color: done ? '#fff' : planned ? 'var(--blue)' : 'var(--mute-2)' }}>{done ? <Icon name="check" size={18} /> : addDays(ws, i).getDate()}</span>
               </Link>
             )
           })}

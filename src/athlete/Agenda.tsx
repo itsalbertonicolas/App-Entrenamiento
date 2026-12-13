@@ -40,7 +40,7 @@ export default function Agenda() {
           const has = (items ?? []).some((x) => x.date === k && x.kind !== 'rest')
           return (
             <button key={k} className="press stack" aria-pressed={on} onClick={() => go(d)}
-              style={{ ['--gap' as string]: '4px', alignItems: 'center', padding: '10px 0', borderRadius: 16, background: on ? 'var(--ink)' : '#fff', color: on ? '#fff' : 'var(--ink)' }}>
+              style={{ ['--gap' as string]: '4px', alignItems: 'center', padding: '10px 0', borderRadius: 16, background: on ? 'var(--blue)' : '#fff', color: on ? '#fff' : 'var(--ink)' }}>
               <span className="tiny" style={{ opacity: .7 }}>{l}</span>
               <span style={{ fontSize: 16, fontWeight: 600 }}>{d.getDate()}</span>
               <span style={{ width: 5, height: 5, borderRadius: '50%', background: has ? 'var(--blue-2)' : 'transparent' }} />

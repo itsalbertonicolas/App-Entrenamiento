@@ -45,9 +45,9 @@ export default function Profile() {
       </div>
       <section className="card stack">
         <div className="field"><label htmlFor="pn">Nombre</label>
-          <div className="row"><input id="pn" className="input" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn sm dark" onClick={saveName}>Guardar</button></div></div>
+          <div className="row"><input id="pn" className="input" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn sm" onClick={saveName}>Guardar</button></div></div>
         <div className="field"><label htmlFor="pp">Nueva contraseña</label>
-          <div className="row"><input id="pp" className="input" type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} /><button className="btn sm dark" onClick={changePass} disabled={!pass}>Cambiar</button></div></div>
+          <div className="row"><input id="pp" className="input" type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} /><button className="btn sm" onClick={changePass} disabled={!pass}>Cambiar</button></div></div>
       </section>
       <section className="card" style={{ padding: '6px 16px' }}>
         <div className="small mute" style={{ padding: '12px 0 4px' }}>Notificaciones</div>

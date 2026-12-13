@@ -66,7 +66,7 @@ export default function Exercises() {
                   <strong style={{ fontSize: 14 }}>{x.name}</strong>
                   <span className="small mute">{[x.muscle_group, x.equipment].filter(Boolean).join(' · ') || 'Sin grupo'}</span>
                 </span>
-                <button className="btn sm ghost" onClick={() => { setEditId(x.id); setF({ name: x.name, video_url: x.video_url ?? '', muscle_group: x.muscle_group ?? '', equipment: x.equipment ?? '', instructions: x.instructions ?? '' }); scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={`Editar ${x.name}`}><Icon name="edit" size={16} /></button>
+                <button className="btn sm ghost" onClick={() => { setEditId(x.id); setF({ name: x.name, video_url: x.video_url ?? '', muscle_group: x.muscle_group ?? '', equipment: x.equipment ?? '', instructions: x.instructions ?? '' }); document.querySelector('.shell-scroll')?.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={`Editar ${x.name}`}><Icon name="edit" size={16} /></button>
                 <button className="btn sm ghost" onClick={() => remove(x.id)} aria-label={`Borrar ${x.name}`}><Icon name="trash" size={16} /></button>
               </div>
             )

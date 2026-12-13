@@ -12,7 +12,10 @@
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
 }
 * { box-sizing: border-box }
-body { margin: 0; min-height: 100dvh }
+html, body { margin: 0; min-height: 100dvh; overflow-x: hidden; max-width: 100%; overscroll-behavior: none }
+/* Sin zoom: doble toque desactivado y textos de campos a 16px (así el iPhone no amplía al escribir) */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+img, video, canvas, svg { max-width: 100% }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer }
 input, textarea, select { font: inherit; color: inherit }
 a { color: var(--blue) }
@@ -44,7 +47,7 @@ h1, h2, h3 { margin: 0 }
 
 .field { display: flex; flex-direction: column; gap: 6px }
 .field label, .label { font-size: 12px; color: var(--mute); font-weight: 500 }
-.input { height: 46px; border-radius: 14px; border: 1px solid #E1E5EE; padding: 0 14px; font-size: 15px; background: #fff; outline: none; min-width: 0; width: 100% }
+.input { height: 46px; border-radius: 14px; border: 1px solid #E1E5EE; padding: 0 14px; font-size: 16px; background: #fff; outline: none; min-width: 0; width: 100% }
 textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .input:focus { border-color: var(--blue) }
 
@@ -96,15 +99,17 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); z-index: 50; background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 14px; font-size: 13px; font-weight: 500; box-shadow: 0 10px 30px rgba(11,11,18,.25); max-width: calc(100vw - 32px) }
 
 /* Panel del entrenador: barra lateral en escritorio, pestañas en móvil */
-.coach { display: flex; min-height: 100dvh }
-.coach-side { width: 240px; flex-shrink: 0; background: var(--ink); color: #fff; padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100dvh }
+.coach { display: flex; position: fixed; inset: 0 }
+.coach-side { width: 240px; flex-shrink: 0; background: var(--ink); color: #fff; padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto }
 .coach-side a { color: #A9AFBF; text-decoration: none; padding: 11px 12px; border-radius: 12px; font-size: 14px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; transition: background .2s, color .2s }
 .coach-side a.active { background: #1F2330; color: #fff }
-.coach-main { flex: 1; min-width: 0; padding: 32px; max-width: 1240px }
+.coach-main { flex: 1; min-width: 0; padding: 32px }
+.coach-inner { max-width: 1240px; min-width: 0 }
 .coach-tabs { display: none }
 @media (max-width: 860px) {
+  .coach { flex-direction: column }
   .coach-side { display: none }
-  .coach-main { padding: 18px 18px calc(96px + env(safe-area-inset-bottom)) }
+  .coach-main { padding: 18px 18px 28px }
   .coach-tabs { display: grid; --tabs: 5 }
   .hide-mobile { display: none !important }
 }
@@ -116,3 +121,20 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .scroll-x { overflow-x: auto }
 .noscroll::-webkit-scrollbar { display: none }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
+
+/* Marco de la app: la parte de arriba se desliza, las pestañas de abajo quedan siempre fijas */
+.app-shell { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg) }
+.shell-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain }
+.shell-inner { max-width: 520px; margin: 0 auto; width: 100%; padding-bottom: 12px }
+.app-shell > .tabbar, .coach > .tabbar { position: relative; left: auto; bottom: auto; transform: none; flex-shrink: 0; margin: 0 auto; max-width: none }
+.app-shell > .tabbar > a, .coach > .tabbar > a { max-width: 130px; justify-self: center; width: 100% }
+
+/* Calendarios que caben siempre en la pantalla */
+.cal-card { padding: 10px }
+.cal-grid { gap: 6px }
+.cal-cell { height: 60px; border-radius: 12px; font-size: 12px; font-weight: 600; padding: 4px; min-width: 0; overflow-wrap: anywhere; line-height: 1.15 }
+@media (max-width: 600px) {
+  .cal-card { padding: 6px }
+  .cal-grid { gap: 3px }
+  .cal-cell { height: 52px; border-radius: 8px; font-size: 9px; padding: 2px }
+}

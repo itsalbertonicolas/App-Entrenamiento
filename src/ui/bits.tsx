@@ -27,12 +27,12 @@ export function Ring({ pct, size = 84, label }: { pct: number; size?: number; la
   const [v, setV] = useState(0)
   useEffect(() => { const id = requestAnimationFrame(() => setV(pct)); return () => cancelAnimationFrame(id) }, [pct])
   return (
-    <svg width={size} height={size} role="img" aria-label={label ?? `${Math.round(pct)}%`}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#24262F" strokeWidth="9" />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#3B82F6" strokeWidth="9" strokeLinecap="round"
+    <svg width={size} height={size} style={{ flexShrink: 0 }} role="img" aria-label={label ?? `${Math.round(pct)}%`}>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#E8EFFE" strokeWidth="9" />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#3B82F6" strokeWidth="9" strokeLinecap="round" opacity={v > 0 ? 1 : 0}
         strokeDasharray={`${(c * Math.min(100, v)) / 100} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`}
         style={{ transition: 'stroke-dasharray 1s cubic-bezier(.2,.8,.2,1)' }} />
-      <text x="50%" y="50%" dy="6" textAnchor="middle" fill="#fff" fontSize="18" fontWeight="700" fontFamily="Space Grotesk">{Math.round(pct)}%</text>
+      <text x="50%" y="50%" dy="6" textAnchor="middle" fill="#0B0B12" fontSize="18" fontWeight="700" fontFamily="Space Grotesk">{Math.round(pct)}%</text>
     </svg>
   )
 }

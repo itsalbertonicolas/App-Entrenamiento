@@ -71,7 +71,7 @@ function Editor({ w, onDone }: { w: Workout | null; onDone: () => void }) {
           <select className="input grow" aria-label="Ejercicio" value={pick} onChange={(e) => setPick(e.target.value)}>
             <option value="">Añadir ejercicio…</option>{exercises.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
-          <button className="btn dark" disabled={!pick} onClick={() => { setLines([...lines, { exercise_id: pick, sets: 3, reps: '8-10', rir: '2', rest_seconds: 90, notes: '' }]); setPick('') }}>Añadir</button>
+          <button className="btn" disabled={!pick} onClick={() => { setLines([...lines, { exercise_id: pick, sets: 3, reps: '8-10', rir: '2', rest_seconds: 90, notes: '' }]); setPick('') }}>Añadir</button>
         </div>
       )}
       {lines.map((l, i) => (

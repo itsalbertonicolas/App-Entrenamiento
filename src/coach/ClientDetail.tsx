@@ -34,7 +34,7 @@ export default function ClientDetail() {
           <span className="small mute">{p.goal || 'Sin objetivo indicado'} · cliente desde {shortDate(p.created_at)}</span>
         </div>
       </div>
-      <div className="noscroll row" style={{ overflowX: 'auto', ['--gap' as string]: '6px' }}>
+      <div className="row wrap" style={{ ['--gap' as string]: '6px' }}>
         {TABS.filter(([k]) => !(isMe && (k === 'mensajes' || k === 'pagos'))).map(([k, l]) => (
           <button key={k} className="chip" style={{ flexShrink: 0 }} aria-pressed={tab === k} onClick={() => setParams({ tab: k }, { replace: true })}>{l}</button>
         ))}
@@ -141,7 +141,7 @@ function AgendaTab({ athleteId }: { athleteId: string }) {
             ? <select className="input" aria-label="Entrenamiento" value={add.workout_id} onChange={(e) => setAdd({ ...add, workout_id: e.target.value })}>
                 <option value="">Elige un entrenamiento…</option>{(workouts ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
             : <input className="input" aria-label="Título" placeholder="Título (opcional)" value={add.title} onChange={(e) => setAdd({ ...add, title: e.target.value })} />}
-          <button className="btn dark" onClick={addItem}>Añadir</button>
+          <button className="btn" onClick={addItem}>Añadir</button>
         </section>
       </div>
       <div className="row between">
@@ -149,16 +149,16 @@ function AgendaTab({ athleteId }: { athleteId: string }) {
         <span className="small mute">{shortDate(from)} – {shortDate(addDays(from, 27))}</span>
         <button className="btn sm ghost" onClick={() => setFrom(addDays(from, 28))}>Después <Icon name="next" size={16} /></button>
       </div>
-      <div className="scroll-x card" style={{ padding: 12 }}>
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(7, minmax(96px, 1fr))', gap: 6, minWidth: 700 }}>
+      <div className="card cal-card">
+        <div className="grid cal-grid" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
           {DAYS.map((d) => <span key={d} className="small mute" style={{ textAlign: 'center', fontWeight: 600 }}>{d}</span>)}
           {days.map((d) => {
             const k = iso(d), list = items.filter((i) => i.date === k)
             return (
-              <div key={k} className="stack" style={{ minHeight: 84, background: k === iso(new Date()) ? 'var(--blue-soft)' : 'var(--bg)', borderRadius: 12, padding: 6, ['--gap' as string]: '4px' }}>
+              <div key={k} className="stack" style={{ minHeight: 70, minWidth: 0, background: k === iso(new Date()) ? 'var(--blue-soft)' : 'var(--bg)', borderRadius: 12, padding: 6, ['--gap' as string]: '4px' }}>
                 <span className="tiny mute">{d.getDate()}</span>
                 {list.map((i) => (
-                  <span key={i.id} className="row tiny" style={{ ['--gap' as string]: '4px', background: i.kind === 'workout' ? 'var(--blue)' : i.kind === 'checkin' ? 'var(--ink)' : '#fff', color: i.kind === 'workout' || i.kind === 'checkin' ? '#fff' : 'var(--ink)', padding: '4px 6px', borderRadius: 8, fontWeight: 600, opacity: i.done_at ? .55 : 1 }}>
+                  <span key={i.id} className="row tiny" style={{ ['--gap' as string]: '4px', background: i.kind === 'workout' ? 'var(--blue)' : i.kind === 'checkin' ? 'var(--ink)' : '#fff', color: i.kind === 'workout' || i.kind === 'checkin' ? '#fff' : 'var(--ink)', padding: '3px 4px', borderRadius: 6, fontWeight: 600, minWidth: 0, opacity: i.done_at ? .55 : 1 }}>
                     <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.done_at ? '✓ ' : ''}{i.workouts?.name ?? i.title ?? KIND_LABEL[i.kind]}</span>
                     <button aria-label="Quitar" onClick={() => remove(i.id)} style={{ opacity: .7 }}><Icon name="x" size={12} /></button>
                   </span>

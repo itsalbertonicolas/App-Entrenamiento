@@ -28,16 +28,16 @@ export default function Clients() {
   return (
     <div className="stack enter" style={{ ['--gap' as string]: '18px' }}>
       <h1 className="display h1">Clientes</h1>
-      <section className="card dark row wrap" style={{ ['--gap' as string]: '14px' }}>
-        <div className="stack grow" style={{ ['--gap' as string]: '4px', minWidth: 220 }}>
+      <section className="card row wrap" style={{ ['--gap' as string]: '14px' }}>
+        <div className="stack grow" style={{ ['--gap' as string]: '4px', minWidth: 0, flexBasis: 200 }}>
           <strong>Invitar a un cliente</strong>
-          <span className="small" style={{ color: '#A9AFBF' }}>Cada enlace sirve para una persona. Al abrirlo crea su cuenta y rellena el formulario inicial.</span>
+          <span className="small mute">Cada enlace sirve para una persona. Al abrirlo crea su cuenta y rellena el formulario inicial.</span>
         </div>
         <button className="btn" onClick={invite}>Crear enlace</button>
         {link && (
           <div className="row pop" style={{ width: '100%' }}>
-            <span className="grow small" style={{ background: 'var(--ink-2)', padding: '12px 14px', borderRadius: 12, fontFamily: 'ui-monospace, monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{link}</span>
-            <button className="btn sm white" onClick={async () => { await navigator.clipboard.writeText(link); toast('Enlace copiado') }}>Copiar</button>
+            <span className="grow small" style={{ background: 'var(--bg)', padding: '12px 14px', borderRadius: 12, fontFamily: 'ui-monospace, monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{link}</span>
+            <button className="btn sm" onClick={async () => { await navigator.clipboard.writeText(link); toast('Enlace copiado') }}>Copiar</button>
           </div>
         )}
       </section>

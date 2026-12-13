@@ -44,7 +44,7 @@ export default function CoachShell() {
           <span className="stack" style={{ ['--gap' as string]: '0px' }}><strong>Mi entreno</strong><span className="small" style={{ color: '#A9AFBF' }}>Abrir la app como deportista</span></span>
         </Link>
       </aside>
-      <main className="coach-main">
+      <main className="coach-main shell-scroll"><div className="coach-inner">
         <div className="row between hide-desktop" style={{ marginBottom: 12 }}>
           <Link to="/perfil" className="row" style={{ textDecoration: 'none', color: 'inherit' }}>
             <Avatar name={profile.full_name} path={profile.avatar_path} size={40} />
@@ -53,7 +53,7 @@ export default function CoachShell() {
           <Link to="/" className="btn sm" style={{ textDecoration: 'none' }}>Mi entreno</Link>
         </div>
         <Outlet />
-      </main>
+      </div></main>
       <nav className="tabbar coach-tabs" aria-label="Secciones">
         <NavLink to="/entrenador" end><Icon name="grid" /><span>Panel</span></NavLink>
         <NavLink to="/entrenador/clientes"><Icon name="users" /><span>Clientes</span></NavLink>

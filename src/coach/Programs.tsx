@@ -92,7 +92,7 @@ function Builder({ program, onDone }: { program: Program | null; onDone: () => v
       <button className="small mute" style={{ alignSelf: 'flex-start' }} onClick={onDone}>‹ Programas</button>
       <h1 className="display h1">{program ? 'Editar programa' : 'Nuevo programa'}</h1>
       <div className="row wrap" style={{ alignItems: 'flex-end' }}>
-        <div className="field grow" style={{ minWidth: 220 }}><label htmlFor="pg-n">Nombre</label><input id="pg-n" className="input" placeholder="Ej.: Fuerza 4 semanas" value={name} onChange={(e) => setName(e.target.value)} /></div>
+        <div className="field grow" style={{ minWidth: 0, flexBasis: 200 }}><label htmlFor="pg-n">Nombre</label><input id="pg-n" className="input" placeholder="Ej.: Fuerza 4 semanas" value={name} onChange={(e) => setName(e.target.value)} /></div>
         <div className="field" style={{ width: 120 }}><label htmlFor="pg-w">Semanas</label><input id="pg-w" className="input" type="number" min={1} max={52} value={weeks} onChange={(e) => setWeeks(Math.max(1, Math.min(52, Number(e.target.value) || 1)))} /></div>
       </div>
       <div className="card stack">
@@ -106,16 +106,16 @@ function Builder({ program, onDone }: { program: Program | null; onDone: () => v
               {(workouts ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
           : <input className="input" aria-label="Título" placeholder="Título (opcional), p. ej. Revisión quincenal" value={title} onChange={(e) => setTitle(e.target.value)} />}
       </div>
-      <div className="card scroll-x" style={{ padding: 12 }}>
-        <div className="grid" style={{ gridTemplateColumns: '44px repeat(7, minmax(84px, 1fr))', gap: 6, minWidth: 680 }}>
+      <div className="card cal-card">
+        <div className="grid cal-grid" style={{ gridTemplateColumns: '26px repeat(7, minmax(0, 1fr))' }}>
           <span />{DAYS.map((d) => <span key={d} className="small mute" style={{ textAlign: 'center', fontWeight: 600 }}>{d}</span>)}
           {Array.from({ length: weeks }, (_, w) => [
             <span key={'w' + w} className="small mute" style={{ alignSelf: 'center', fontWeight: 600 }}>S{w + 1}</span>,
             ...Array.from({ length: 7 }, (_, d) => {
               const key = `${w + 1}-${d + 1}`, it = cells[key], t = it && TOOLS.find((x) => x[0] === it.kind)!
               return (
-                <button key={key} className="press" onClick={() => tap(key)} aria-label={`Semana ${w + 1}, ${DAYS[d]}`}
-                  style={{ height: 60, borderRadius: 12, fontSize: 12, fontWeight: 600, padding: 4, background: t ? t[2] : '#F9FAFC', color: t ? t[3] : '#B5BBC8', border: t ? '0' : '1.5px dashed #E1E5EE', overflow: 'hidden' }}>
+                <button key={key} onClick={() => tap(key)} aria-label={`Semana ${w + 1}, ${DAYS[d]}`}
+                  className="press cal-cell" style={{ background: t ? t[2] : '#F9FAFC', color: t ? t[3] : '#B5BBC8', border: t ? '0' : '1.5px dashed #E1E5EE', overflow: 'hidden' }}>
                   {it ? label(it) : '+'}
                 </button>
               )

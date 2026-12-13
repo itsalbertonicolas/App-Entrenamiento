@@ -60,7 +60,7 @@ export default function Corrections() {
           {visible.length === 0 && <div className="card empty">Todo corregido. ¡Bien!</div>}
           {visible.map((l) => (
             <button key={l.id} className="stack press" onClick={() => setParams({ log: l.id })}
-              style={{ textAlign: 'left', borderRadius: 16, padding: 14, ['--gap' as string]: '4px', background: l.id === sel ? 'var(--ink)' : '#fff', color: l.id === sel ? '#fff' : 'var(--ink)' }}>
+              style={{ textAlign: 'left', borderRadius: 16, padding: 14, ['--gap' as string]: '4px', background: l.id === sel ? 'var(--blue)' : '#fff', color: l.id === sel ? '#fff' : 'var(--ink)' }}>
               <span className="row between"><strong style={{ fontSize: 14 }}>{l.profiles.full_name}</strong><span className="tiny" style={{ fontWeight: 700 }}>{l.corrections.length ? 'Corregido' : 'Pendiente'}</span></span>
               <span className="small" style={{ opacity: .75 }}>{l.workouts?.name ?? 'Entrenamiento'} · {shortDate(l.performed_at)}</span>
             </button>
@@ -78,7 +78,7 @@ export default function Corrections() {
                 <section key={exId} className="card stack enter">
                   <div className="row between wrap">
                     <strong>{list[0]!.exercises.name}</strong>
-                    {editing !== exId && <button className="btn sm dark" onClick={() => { setEditing(exId); setText('') }}>{c.length ? 'Añadir corrección' : 'Corregir'}</button>}
+                    {editing !== exId && <button className="btn sm" onClick={() => { setEditing(exId); setText('') }}>{c.length ? 'Añadir corrección' : 'Corregir'}</button>}
                   </div>
                   <div className="row wrap" style={{ ['--gap' as string]: '6px' }}>
                     {list.map((s) => <span key={s.id} className="small" style={{ background: 'var(--bg)', borderRadius: 10, padding: '8px 10px' }}>S{s.set_number}: {num(s.weight)} kg × {s.reps ?? '—'}{s.rir != null ? ` · RIR ${num(s.rir)}` : ''}</span>)}
