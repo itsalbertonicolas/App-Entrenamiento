@@ -1,0 +1,13 @@
+# Configuración de Cloudflare Pages (se lee al publicar desde GitHub).
+name = "app-entrenamiento"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+[vars]
+SUPABASE_URL = "https://ietbllfsplghtczszguv.supabase.co"
+# Clave pública (anon) de Supabase: es pública por diseño, igual que en .env.production.
+SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlldGJsbGZzcGxnaHRjenN6Z3V2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxODk2MjgsImV4cCI6MjExMjc2NTYyOH0.wqUEzf5q9N7aamCbGz1eZLBCZeslV21MGVQatpCEJnU"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "media"

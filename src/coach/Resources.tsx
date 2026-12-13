@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { must, supabase, upload } from '../lib/supabase'
+import { must, supabase, upload, removeMedia } from '../lib/supabase'
 import { useSession } from '../lib/session'
 import { useClients, useList } from './data'
 import { Icon } from '../ui/Icon'
@@ -38,7 +38,7 @@ export default function Resources() {
     reload()
   }
   async function remove(r: Res) {
-    if (r.path) await supabase.storage.from('media').remove([r.path])
+    if (r.path) await removeMedia(r.path)
     await must(supabase.from('resources').delete().eq('id', r.id)); reload()
   }
 

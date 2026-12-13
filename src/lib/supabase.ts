@@ -34,9 +34,29 @@ export async function must<T>(p: PromiseLike<{ data: T; error: { message: string
   return data as NonNullable<T>
 }
 
+// ARCHIVOS (fotos, audios, vídeos): se guardan en Cloudflare R2 a través de /api (ver carpeta functions/).
+async function authHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession()
+  return data.session ? { authorization: `Bearer ${data.session.access_token}` } : {}
+}
+const mediaUrl = (path: string) => '/api/media/' + path.split('/').map(encodeURIComponent).join('/')
+const signed = new Map<string, { url: string; until: number }>()
+
+/** Enlace temporal para ver un archivo privado (válido 1 hora; se reutiliza 50 minutos). */
 export async function signedUrl(path: string) {
-  const { data } = await supabase.storage.from('media').createSignedUrl(path, 60 * 60)
-  return data?.signedUrl ?? ''
+  const hit = signed.get(path)
+  if (hit && hit.until > Date.now()) return hit.url
+  const r = await fetch('/api/sign', { method: 'POST', headers: { ...(await authHeaders()), 'content-type': 'application/json' }, body: JSON.stringify({ path }) })
+  if (!r.ok) return ''
+  const { url } = (await r.json()) as { url: string }
+  signed.set(path, { url, until: Date.now() + 50 * 60 * 1000 })
+  return url
+}
+
+/** Borra un archivo guardado. */
+export async function removeMedia(path: string) {
+  signed.delete(path)
+  await fetch(mediaUrl(path), { method: 'DELETE', headers: await authHeaders() })
 }
 
 /** Reduce las fotos antes de subirlas (máx. 1600 px, JPEG) para ahorrar espacio. Si algo falla, sube el original. */
@@ -56,6 +76,7 @@ export async function shrinkImage(file: Blob, max = 1600, quality = 0.82): Promi
 
 export async function upload(path: string, file: Blob) {
   const body = await shrinkImage(file)
-  await must(supabase.storage.from('media').upload(path, body, { upsert: false, contentType: body.type || undefined }))
+  const r = await fetch(mediaUrl(path), { method: 'PUT', headers: { ...(await authHeaders()), 'content-type': body.type || 'application/octet-stream' }, body })
+  if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? 'No se pudo subir el archivo')
   return path
 }

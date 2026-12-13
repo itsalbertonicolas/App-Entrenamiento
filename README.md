@@ -43,3 +43,12 @@ npm run build
 - Cobro de suscripciones (Stripe) cuando haya alta de autónomo. Ahora los pagos se registran a mano.
 - Conexión con Apple Salud / Google Fit para los pasos (ahora se apuntan a mano).
 - Varios entrenadores (la base de datos ya lo permite).
+
+## Alojamiento en Cloudflare (gratis, uso comercial permitido)
+
+- **Web**: Cloudflare Pages, conectado a este repositorio de GitHub. Comando de build `npm run build`, carpeta `dist`.
+- **Archivos** (fotos, audios, vídeos): Cloudflare R2, bucket `media`. Las funciones de `functions/api` suben, firman y borran archivos
+  con las mismas reglas de acceso que la base de datos (cada cliente lo suyo; el entrenador, lo de sus clientes).
+- `wrangler.toml` ya declara el bucket y la URL de Supabase. En Cloudflare solo hay que añadir la variable secreta `MEDIA_SECRET`
+  (cualquier texto largo y aleatorio) en Settings → Variables and Secrets.
+- Supabase se usa solo para cuentas y datos. En Supabase → Authentication → URL Configuration, la Site URL debe ser la dirección de Pages.

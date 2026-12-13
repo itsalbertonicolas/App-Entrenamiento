@@ -3,6 +3,7 @@ import { must, supabase, upload, type Message } from '../lib/supabase'
 import { time } from '../lib/format'
 import { Icon } from '../ui/Icon'
 import { useSigned } from '../ui/bits'
+import { shrinkVideo } from '../lib/video'
 import { useToast } from '../ui/Toast'
 
 /** Conversación privada entre un deportista y su entrenador. */
@@ -46,10 +47,19 @@ export default function Chat({ athleteId, meId, bottomOffset = 84 }: { athleteId
   async function sendFile(file?: File) {
     if (!file) return
     const kind = file.type.startsWith('video') ? 'video' : 'image'
-    const path = `${athleteId}/chat/${Date.now()}-${file.name.replace(/[^\w.-]/g, '_')}`
-    toast('Enviando…')
-    await upload(path, file)
-    await send({ kind, media_path: path })
+    try {
+      let body: Blob = file
+      if (kind === 'video') {
+        toast('Preparando el vídeo… no cierres la app')
+        body = await shrinkVideo(file)
+        if (body.size > 100 * 1024 * 1024) return toast('El vídeo es demasiado largo. Envía uno más corto.')
+      }
+      const ext = body === file ? file.name.split('.').pop() || 'bin' : body.type.includes('mp4') ? 'mp4' : 'webm'
+      const path = `${athleteId}/chat/${Date.now()}-${kind}.${ext.replace(/[^\w]/g, '')}`
+      toast('Enviando…')
+      await upload(path, body)
+      await send({ kind, media_path: path })
+    } catch (e) { toast((e as Error).message) }
   }
 
   async function toggleRecord() {

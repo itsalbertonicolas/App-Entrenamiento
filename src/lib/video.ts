@@ -1,0 +1,50 @@
+/**
+ * Reduce un vídeo antes de enviarlo por el chat (máx. 720p, ~1,5 Mbps).
+ * Se reproduce en segundo plano y se vuelve a grabar, así que tarda lo mismo que dura el vídeo.
+ * Si el navegador no puede, o el resultado no es más pequeño, se envía el original.
+ */
+export async function shrinkVideo(file: File, onProgress?: (pct: number) => void): Promise<Blob> {
+  if (!file.type.startsWith('video/') || file.size < 8 * 1024 * 1024) return file
+  if (typeof MediaRecorder === 'undefined' || !('captureStream' in HTMLCanvasElement.prototype)) return file
+  const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m))
+  if (!mime) return file
+  const url = URL.createObjectURL(file)
+  const video = document.createElement('video')
+  Object.assign(video.style, { position: 'fixed', left: '-9999px', width: '2px', height: '2px', opacity: '0' })
+  video.src = url; video.playsInline = true; video.preload = 'auto'
+  document.body.appendChild(video)
+  let ctx: AudioContext | null = null
+  try {
+    await new Promise<void>((res, rej) => { video.onloadedmetadata = () => res(); video.onerror = () => rej(new Error('vídeo')) })
+    if (!video.duration || !isFinite(video.duration) || video.duration > 300) return file
+    const k = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round((video.videoWidth * k) / 2) * 2; canvas.height = Math.round((video.videoHeight * k) / 2) * 2
+    const g = canvas.getContext('2d')!
+    const stream = (canvas as HTMLCanvasElement & { captureStream(fps?: number): MediaStream }).captureStream(30)
+    try {
+      ctx = new AudioContext()
+      const dest = ctx.createMediaStreamDestination()
+      ctx.createMediaElementSource(video).connect(dest) // el audio va a la grabación, no a los altavoces
+      dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t))
+    } catch { /* sin audio */ }
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1_500_000, audioBitsPerSecond: 96_000 })
+    const chunks: Blob[] = []
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+    const done = new Promise<void>((res) => { rec.onstop = () => res() })
+    let raf = 0
+    const draw = () => { g.drawImage(video, 0, 0, canvas.width, canvas.height); onProgress?.(Math.min(99, Math.round((video.currentTime / video.duration) * 100))); raf = requestAnimationFrame(draw) }
+    rec.start(1000)
+    await video.play()
+    draw()
+    await new Promise<void>((res) => { video.onended = () => res() })
+    cancelAnimationFrame(raf)
+    rec.stop(); await done
+    stream.getTracks().forEach((t) => t.stop())
+    const out = new Blob(chunks, { type: mime.split(';')[0] })
+    onProgress?.(100)
+    return out.size > 0 && out.size < file.size ? out : file
+  } catch { return file } finally {
+    video.remove(); URL.revokeObjectURL(url); ctx?.close().catch(() => {})
+  }
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useSession } from '../lib/session'
-import { must, supabase, upload, type Metric } from '../lib/supabase'
+import { must, supabase, upload, type Metric, removeMedia } from '../lib/supabase'
 import { iso, num, shortDate } from '../lib/format'
 import { useMetrics } from './data'
 import { useSigned } from '../ui/bits'
@@ -53,7 +53,7 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
 
   async function removePhoto(id: string, path: string) {
     await must(supabase.from('progress_photos').delete().eq('id', id))
-    await supabase.storage.from('media').remove([path])
+    await removeMedia(path)
     setPhotos((ph) => ph.filter((x) => x.id !== id)); toast('Foto eliminada')
   }
 
