@@ -23,6 +23,7 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
   const drawing = useRef<Stroke | null>(null)
   const sized = useRef(false)
   const tick = useRef(0)
+  const track = useRef<(MediaStreamTrack & { requestFrame?: () => void }) | null>(null)
   const [, force] = useState(0)
   const [tool, setTool] = useState<Stroke['tool']>('line')
   const [color, setColor] = useState(COLORS[0]!)
@@ -62,6 +63,7 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
         // píxel casi invisible que cambia en cada fotograma: el iPhone deja de grabar imagen si el dibujo no cambia (vídeo en pausa)
         tick.current = (tick.current + 1) % 2
         g.fillStyle = tick.current ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.02)'; g.fillRect(c.width - 1, c.height - 1, 1, 1)
+        track.current?.requestFrame?.() // fuerza un fotograma aunque el vídeo esté en pausa
         setT((old) => (Math.abs(old - v.currentTime) > 0.03 ? v.currentTime : old))
       }
       raf = requestAnimationFrame(loop)
@@ -97,12 +99,14 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
     try {
       const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
       const stream = (canvas.current as HTMLCanvasElement & { captureStream(fps?: number): MediaStream }).captureStream(30)
+      track.current = stream.getVideoTracks()[0] ?? null
       mic.getAudioTracks().forEach((tr) => stream.addTrack(tr))
       const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m)) ?? ''
       const r = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 2_000_000, audioBitsPerSecond: 96_000 })
       const chunks: Blob[] = []
       r.ondataavailable = (e) => e.data.size && chunks.push(e.data)
       r.onstop = () => {
+        track.current = null
         mic.getTracks().forEach((tr) => tr.stop())
         const blob = new Blob(chunks, { type: (r.mimeType || mime || 'video/webm').split(';')[0] })
         setResult({ blob, url: URL.createObjectURL(blob) })
@@ -136,7 +140,7 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
         <div className="row between">
           <button className="small" style={{ color: '#A9AFBF' }} onClick={() => { if (rec) stopRec(); onClose() }}>‹ Cerrar</button>
           <strong>Corrección en vídeo</strong>
-          <span style={{ width: 50 }} />
+          <span className="tiny" style={{ width: 50, textAlign: 'right', color: '#5B6170' }}>v3</span>
         </div>
 
         {result ? (
