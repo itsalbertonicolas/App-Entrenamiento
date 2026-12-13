@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { must, supabase } from '../lib/supabase'
+import { must, supabase, signedUrl } from '../lib/supabase'
 import { useSession } from '../lib/session'
 import { longDate, num, shortDate } from '../lib/format'
 import { Loading } from '../ui/bits'
 import { useToast } from '../ui/Toast'
+import { Icon } from '../ui/Icon'
+import CorrectionStudio from './CorrectionStudio'
+import { VideoBox, type TechVideo } from '../athlete/LogView'
 
-type Log = { id: string; performed_at: string; athlete_id: string; profiles: { full_name: string }; workouts: { name: string } | null; corrections: { id: string }[] }
+type Log = { id: string; performed_at: string; athlete_id: string; profiles: { full_name: string }; workouts: { name: string } | null; corrections: { id: string }[]; technique_videos?: { id: string }[] }
 type SetLog = { id: string; exercise_id: string; set_number: number; weight: number | null; reps: number | null; rir: number | null; notes: string | null; exercises: { name: string; video_url: string | null } }
-type Corr = { id: string; exercise_id: string; body: string; seen_at: string | null }
+type Corr = { id: string; exercise_id: string; body: string; seen_at: string | null; video_path: string | null }
 
 export default function Corrections() {
   const { profile } = useSession()
@@ -21,9 +24,11 @@ export default function Corrections() {
   const [corr, setCorr] = useState<Corr[]>([])
   const [editing, setEditing] = useState<string | null>(null)
   const [text, setText] = useState('')
+  const [videos, setVideos] = useState<TechVideo[]>([])
+  const [studio, setStudio] = useState<{ v: TechVideo; src: string } | null>(null)
 
   const loadLogs = useCallback(async () => {
-    const { data } = await supabase.from('workout_logs').select('id, performed_at, athlete_id, profiles(full_name), workouts(name), corrections(id)').order('performed_at', { ascending: false }).limit(60)
+    const { data } = await supabase.from('workout_logs').select('id, performed_at, athlete_id, profiles(full_name), workouts(name), corrections(id), technique_videos(id)').order('performed_at', { ascending: false }).limit(60)
     setLogs((data ?? []) as never)
   }, [])
   useEffect(() => { loadLogs() }, [loadLogs])
@@ -32,7 +37,20 @@ export default function Corrections() {
     if (!sel) return
     setSets(await must(supabase.from('set_logs').select('*, exercises(name, video_url)').eq('log_id', sel).order('set_number')) as SetLog[])
     setCorr(await must(supabase.from('corrections').select('*').eq('log_id', sel)) as Corr[])
+    setVideos(await must(supabase.from('technique_videos').select('*').eq('log_id', sel).gt('expires_at', new Date().toISOString()).order('created_at')) as TechVideo[])
   }, [sel])
+
+  async function openStudio(v: TechVideo) {
+    const src = await signedUrl(v.path)
+    if (!src) return toast('No se pudo abrir el vídeo')
+    setStudio({ v, src })
+  }
+  const videoCard = (v: TechVideo) => (
+    <div key={v.id} className="stack" style={{ ['--gap' as string]: '8px', background: 'var(--bg)', borderRadius: 14, padding: 10 }}>
+      <VideoBox path={v.path} />
+      <button className="btn sm" onClick={() => openStudio(v)}><Icon name="edit" size={16} /> Corregir en vídeo</button>
+    </div>
+  )
   useEffect(() => { loadLog(); setEditing(null) }, [loadLog])
 
   async function save(exId: string) {
@@ -62,7 +80,7 @@ export default function Corrections() {
             <button key={l.id} className="stack press" onClick={() => setParams({ log: l.id })}
               style={{ textAlign: 'left', borderRadius: 16, padding: 14, ['--gap' as string]: '4px', background: l.id === sel ? 'var(--blue)' : '#fff', color: l.id === sel ? '#fff' : 'var(--ink)' }}>
               <span className="row between"><strong style={{ fontSize: 14 }}>{l.profiles.full_name}</strong><span className="tiny" style={{ fontWeight: 700 }}>{l.corrections.length ? 'Corregido' : 'Pendiente'}</span></span>
-              <span className="small" style={{ opacity: .75 }}>{l.workouts?.name ?? 'Entrenamiento'} · {shortDate(l.performed_at)}</span>
+              <span className="small" style={{ opacity: .75 }}>{l.workouts?.name ?? 'Entrenamiento'} · {shortDate(l.performed_at)}{l.technique_videos?.length ? ` · 🎥 ${l.technique_videos.length} vídeo${l.technique_videos.length > 1 ? 's' : ''}` : ''}</span>
             </button>
           ))}
         </div>
@@ -84,7 +102,13 @@ export default function Corrections() {
                     {list.map((s) => <span key={s.id} className="small" style={{ background: 'var(--bg)', borderRadius: 10, padding: '8px 10px' }}>S{s.set_number}: {num(s.weight)} kg × {s.reps ?? '—'}{s.rir != null ? ` · RIR ${num(s.rir)}` : ''}</span>)}
                   </div>
                   {list[0]!.notes && <span className="small mute">Nota del cliente: “{list[0]!.notes}”</span>}
-                  {c.map((x) => <span key={x.id} className="small" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)', padding: '10px 12px', borderRadius: 12 }}>Tu corrección: {x.body} {x.seen_at && <em className="tiny">· vista</em>}</span>)}
+                  {videos.filter((v) => v.exercise_id === exId).map(videoCard)}
+                  {c.map((x) => (
+                    <div key={x.id} className="small stack" style={{ ['--gap' as string]: '8px', background: 'var(--blue-soft)', color: 'var(--blue-deep)', padding: '10px 12px', borderRadius: 12 }}>
+                      <span>Tu corrección: {x.body} {x.seen_at && <em className="tiny">· vista</em>}</span>
+                      {x.video_path && <VideoBox path={x.video_path} />}
+                    </div>
+                  ))}
                   {editing === exId && (
                     <div className="stack pop">
                       <label className="label" htmlFor={'c-' + exId}>Corrección para el cliente</label>
@@ -98,9 +122,20 @@ export default function Corrections() {
                 </section>
               )
             })}
+            {videos.some((v) => !v.exercise_id || !byEx.has(v.exercise_id)) && (
+              <section className="card stack enter">
+                <strong>Otros vídeos del entreno</strong>
+                {videos.filter((v) => !v.exercise_id || !byEx.has(v.exercise_id)).map(videoCard)}
+              </section>
+            )}
           </div>
         )}
       </div>
+      {studio && cur && (
+        <CorrectionStudio src={studio.src} videoId={studio.v.id} athleteId={cur.athlete_id} logId={cur.id} coachId={profile!.id}
+          exercises={[...byEx.entries()].map(([id, l]) => ({ id, name: l[0]!.exercises.name }))} defaultExercise={studio.v.exercise_id}
+          onClose={() => setStudio(null)} onSaved={() => { setStudio(null); loadLog(); loadLogs() }} />
+      )}
     </div>
   )
 }

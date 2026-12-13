@@ -119,6 +119,11 @@ function Media({ m }: { m: Message }) {
   const src = useSigned(m.media_path)
   if (!src) return <span className="small" style={{ padding: 8, display: 'block' }}>Cargando…</span>
   if (m.kind === 'audio') return <audio controls src={src} style={{ maxWidth: 240 }} />
-  if (m.kind === 'video') return <video controls playsInline src={src} style={{ maxWidth: '100%', borderRadius: 16, display: 'block' }} />
+  if (m.kind === 'video') return (
+    <>
+      {m.body && <div className="small" style={{ padding: '6px 8px 8px', fontWeight: 600 }}>{m.body.startsWith('Corrección') ? '🎥 ' : ''}{m.body}</div>}
+      <video controls playsInline preload="metadata" src={src} style={{ maxWidth: '100%', borderRadius: 16, display: 'block' }} />
+    </>
+  )
   return <a href={src} target="_blank" rel="noreferrer"><img src={src} alt="Foto enviada" style={{ maxWidth: '100%', borderRadius: 16, display: 'block' }} /></a>
 }

@@ -34,17 +34,24 @@ async function rpc(env: Env, token: string, fn: string, args: Record<string, unk
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Ruta válida: <uuid>/<carpeta>/<archivo>, sin "..". */
+// Carpetas con borrado automático (regla de caducidad en R2): tecnica/<uuid>/… y correccion/<uuid>/…
+const PREFIXED = ['tecnica', 'correccion']
+
+/** Dueño de la ruta: el primer uuid (o el segundo si empieza por una carpeta con caducidad). */
+export const ownerOf = (path: string) => { const p = path.split('/'); return PREFIXED.includes(p[0]!) ? p[1]! : p[0]! }
+
+/** Ruta válida: <uuid>/<carpeta>/<archivo> o tecnica|correccion/<uuid>/<archivo>, sin "..". */
 export function cleanPath(p: string): string | null {
   const path = decodeURIComponent(p).replace(/^\/+/, '')
   const parts = path.split('/')
-  if (parts.length < 2 || !UUID.test(parts[0]!) || parts.some((x) => !x || x === '.' || x === '..')) return null
-  return path
+  if (parts.length < 2 || parts.some((x) => !x || x === '.' || x === '..')) return null
+  if (PREFIXED.includes(parts[0]!)) return parts.length >= 3 && UUID.test(parts[1]!) ? path : null
+  return UUID.test(parts[0]!) ? path : null
 }
 
 /** Puede escribir o borrar: su propia carpeta o la de un cliente suyo. */
 export async function canWrite(env: Env, user: { id: string; token: string }, path: string) {
-  const owner = path.split('/')[0]!
+  const owner = ownerOf(path)
   if (owner === user.id) return true
   return (await rpc(env, user.token, 'manages', { athlete: owner })) === true
 }
@@ -53,7 +60,7 @@ export async function canWrite(env: Env, user: { id: string; token: string }, pa
 export async function canRead(env: Env, user: { id: string; token: string }, path: string) {
   if (await canWrite(env, user, path)) return true
   const [owner, folder] = path.split('/')
-  if (folder !== 'recursos') return false
+  if (folder !== 'recursos' || PREFIXED.includes(owner!)) return false
   return (await rpc(env, user.token, 'my_coach', {})) === owner
 }
 

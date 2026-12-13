@@ -65,8 +65,8 @@ export default function WorkoutSession() {
       if (sets.length) await must(supabase.from('set_logs').insert(sets))
       await must(supabase.from('calendar_items').update({ done_at: new Date().toISOString() }).eq('id', item.id))
       localStorage.removeItem(draftKey)
-      toast('Entreno guardado. ¡Buen trabajo!')
-      nav('/agenda', { replace: true })
+      toast('Entreno guardado. ¡Buen trabajo! Abajo puedes añadir vídeos.')
+      nav('/registro/' + log.id, { replace: true })
     } catch (e) { toast((e as Error).message) } finally { setSaving(false) }
   }
 
