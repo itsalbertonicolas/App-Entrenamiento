@@ -52,7 +52,6 @@ export default function Chat({ athleteId, meId, bottomOffset = 84 }: { athleteId
       if (kind === 'video') {
         toast('Preparando el vídeo… no cierres la app')
         body = await shrinkVideo(file)
-        if (body.size > 100 * 1024 * 1024) return toast('El vídeo es demasiado largo. Envía uno más corto.')
       }
       const ext = body === file ? file.name.split('.').pop() || 'bin' : body.type.includes('mp4') ? 'mp4' : 'webm'
       const path = `${athleteId}/chat/${Date.now()}-${kind}.${ext.replace(/[^\w]/g, '')}`

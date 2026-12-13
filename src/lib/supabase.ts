@@ -74,9 +74,43 @@ export async function shrinkImage(file: Blob, max = 1600, quality = 0.82): Promi
   } catch { return file }
 }
 
-export async function upload(path: string, file: Blob) {
+export async function upload(path: string, file: Blob, onProgress?: (pct: number) => void) {
   const body = await shrinkImage(file)
-  const r = await fetch(mediaUrl(path), { method: 'PUT', headers: { ...(await authHeaders()), 'content-type': body.type || 'application/octet-stream' }, body })
-  if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? 'No se pudo subir el archivo')
+  const type = body.type || 'application/octet-stream'
+  if (body.size > CHUNK) { await uploadInParts(path, body, type, onProgress); return path }
+  const r = await fetch(mediaUrl(path), { method: 'PUT', headers: { ...(await authHeaders()), 'content-type': type }, body })
+  if (!r.ok) throw new Error(await errorOf(r))
   return path
+}
+
+const CHUNK = 20 * 1024 * 1024
+const errorOf = async (r: Response) => ((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? 'No se pudo subir el archivo'
+
+// Archivos grandes (vídeos del iPhone): se suben en trozos de 20 MB
+async function uploadInParts(path: string, body: Blob, type: string, onProgress?: (pct: number) => void) {
+  const base = mediaUrl(path)
+  const call = async (url: string, init: RequestInit) => {
+    for (let i = 0; ; i++) {
+      try {
+        const r = await fetch(url, { ...init, headers: { ...(await authHeaders()), ...(init.headers ?? {}) } })
+        if (r.ok) return r.json()
+        if (r.status < 500 || i >= 2) throw new Error(await errorOf(r))
+      } catch (e) { if (i >= 2) throw e }
+      await new Promise((res) => setTimeout(res, 1000 * (i + 1)))
+    }
+  }
+  const { uploadId } = await call(`${base}?mpu=create&size=${body.size}&type=${encodeURIComponent(type)}`, { method: 'POST' }) as { uploadId: string }
+  const q = `uploadId=${encodeURIComponent(uploadId)}`
+  try {
+    const parts: { partNumber: number; etag: string }[] = []
+    const total = Math.ceil(body.size / CHUNK)
+    for (let n = 1; n <= total; n++) {
+      parts.push(await call(`${base}?${q}&part=${n}`, { method: 'PUT', body: body.slice((n - 1) * CHUNK, n * CHUNK) }) as { partNumber: number; etag: string })
+      onProgress?.(Math.round((n / total) * 100))
+    }
+    await call(`${base}?mpu=complete&${q}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ parts }) })
+  } catch (e) {
+    fetch(`${base}?mpu=abort&${q}`, { method: 'POST', headers: await authHeaders() }).catch(() => {})
+    throw e
+  }
 }

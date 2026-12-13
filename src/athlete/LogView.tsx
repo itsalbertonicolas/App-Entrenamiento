@@ -41,11 +41,10 @@ export default function LogView() {
     try {
       setBusy('Preparando el vídeo… 0%')
       const body = await shrinkVideo(file, (p) => setBusy(`Preparando el vídeo… ${p}%`))
-      if (body.size > 100 * 1024 * 1024) { toast('El vídeo es demasiado largo. Graba uno más corto.'); return }
-      setBusy('Subiendo…')
+      setBusy('Subiendo… 0%')
       const ext = body === file ? (file.name.split('.').pop() || 'mp4').replace(/[^\w]/g, '') : body.type.includes('mp4') ? 'mp4' : 'webm'
       const path = `tecnica/${log.athlete_id}/${logId}/${Date.now()}.${ext}`
-      await upload(path, body)
+      await upload(path, body, (p) => setBusy(`Subiendo… ${p}%`))
       await must(supabase.from('technique_videos').insert({ log_id: logId, athlete_id: log.athlete_id, exercise_id: vEx || null, path }))
       toast('Vídeo añadido. Tu entrenador podrá verlo.'); await loadVideos()
     } catch (e) { toast((e as Error).message) } finally { setBusy(null) }
