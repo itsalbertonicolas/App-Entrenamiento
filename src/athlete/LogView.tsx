@@ -117,5 +117,7 @@ export default function LogView() {
 
 export function VideoBox({ path }: { path: string }) {
   const src = useSigned(path)
-  return src ? <video controls playsInline preload="metadata" src={src} style={{ width: '100%', borderRadius: 14, background: '#000', display: 'block', maxHeight: '60vh' }} /> : <div className="small mute">Cargando vídeo…</div>
+  const [gone, setGone] = useState(false)
+  if (gone) return <div className="small mute">Este vídeo ya ha caducado y se ha borrado.</div>
+  return src ? <video onError={() => setGone(true)} controls playsInline preload="metadata" src={src} style={{ width: '100%', borderRadius: 14, background: '#000', display: 'block', maxHeight: '60vh' }} /> : <div className="small mute">Cargando vídeo…</div>
 }
