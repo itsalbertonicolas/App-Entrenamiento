@@ -400,3 +400,12 @@ create policy st_media_rw on storage.objects for all
 create policy st_media_recursos_read on storage.objects for select
   using (bucket_id = 'media' and (storage.foldername(name))[2] = 'recursos'
          and (storage.foldername(name))[1]::uuid = my_coach());
+
+-- PERMISOS: los proyectos nuevos de Supabase ya no los dan por defecto. Las reglas RLS siguen protegiendo cada fila.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+alter default privileges in schema public grant usage, select on sequences to authenticated;
+alter default privileges in schema public grant execute on functions to authenticated;
