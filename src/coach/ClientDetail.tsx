@@ -1,4 +1,3 @@
-import { activityIcon } from '../athlete/ActivitySheet'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { must, supabase, type CalendarItem, type Profile, type Workout } from '../lib/supabase'
@@ -169,7 +168,7 @@ function AgendaTab({ athleteId }: { athleteId: string }) {
                   </span>
                 ))}
                 {acts.filter((a) => a.date === k).map((a) => (
-                  <span key={a.id} className="tiny" title={`${a.kind} · ${a.duration_min} min`} style={{ background: '#E9F8EF', color: '#166534', padding: '3px 4px', borderRadius: 6, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activityIcon(a.kind)} {a.duration_min}′</span>
+                  <span key={a.id} className="tiny" title={`${a.kind} · ${a.duration_min} min`} style={{ background: '#E9F8EF', color: '#166534', padding: '3px 4px', borderRadius: 6, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.kind} {a.duration_min}′</span>
                 ))}
               </div>
             )

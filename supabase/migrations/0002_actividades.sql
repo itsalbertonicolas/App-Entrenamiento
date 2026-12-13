@@ -9,7 +9,7 @@ create table if not exists public.activities (
   distance_km numeric(6,2),
   calories int,
   avg_hr int,
-  feeling int check (feeling between 1 and 5),
+  feeling int check (feeling between 1 and 10),
   notes text,
   created_at timestamptz not null default now()
 );

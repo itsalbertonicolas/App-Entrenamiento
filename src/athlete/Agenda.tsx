@@ -4,7 +4,7 @@ import { useSession } from '../lib/session'
 import { must, supabase } from '../lib/supabase'
 import { DAYS, addDays, iso, longDate, startOfWeek } from '../lib/format'
 import { KIND_LABEL, useActivities, useWeek } from './data'
-import { activityIcon } from './ActivitySheet'
+import { feelColor } from './ActivitySheet'
 import { Icon } from '../ui/Icon'
 import { useToast } from '../ui/Toast'
 
@@ -99,10 +99,10 @@ export default function Agenda() {
       {dayAct.length > 0 && <span className="small mute" style={{ fontWeight: 600, paddingTop: 4 }}>Actividades registradas</span>}
       {dayAct.map((a) => (
         <div key={a.id} className="row enter" style={{ borderRadius: 22, padding: 16, background: '#fff' }}>
-          <span className="avatar" style={{ width: 46, height: 46, borderRadius: 15, background: '#E9F8EF', fontSize: 22 }}>{activityIcon(a.kind)}</span>
+          <span className="avatar" style={{ width: 46, height: 46, borderRadius: 15, fontSize: 16, background: a.feeling ? feelColor(a.feeling) : 'var(--blue-soft)', color: a.feeling ? '#fff' : 'var(--blue)' }}>{a.feeling ?? <Icon name="check" size={20} />}</span>
           <span className="stack grow" style={{ ['--gap' as string]: '3px' }}>
             <span style={{ fontWeight: 600, fontSize: 15 }}>{a.kind}</span>
-            <span className="small mute">{[`${a.duration_min} min`, a.intensity, a.distance_km != null && `${String(a.distance_km).replace('.', ',')} km`, a.calories != null && `${a.calories} kcal`, a.avg_hr != null && `${a.avg_hr} ppm`].filter(Boolean).join(' · ')}</span>
+            <span className="small mute">{`${a.duration_min} min`}{a.feeling ? ` · Sensación ${a.feeling}/10` : ''}</span>
             {a.notes && <span className="small" style={{ color: 'var(--mute)' }}>{a.notes}</span>}
           </span>
           <button className="mute" aria-label="Borrar actividad" onClick={() => removeAct(a.id)} style={{ padding: 6 }}><Icon name="trash" size={18} /></button>
