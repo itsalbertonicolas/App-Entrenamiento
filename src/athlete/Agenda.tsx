@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useSession } from '../lib/session'
 import { must, supabase } from '../lib/supabase'
 import { DAYS, addDays, iso, longDate, startOfWeek } from '../lib/format'
-import { KIND_LABEL, useWeek } from './data'
+import { KIND_LABEL, useActivities, useWeek } from './data'
+import { activityIcon } from './ActivitySheet'
 import { Icon } from '../ui/Icon'
 import { useToast } from '../ui/Toast'
 
@@ -14,7 +15,16 @@ export default function Agenda() {
   const ws = useMemo(() => startOfWeek(new Date(sel + 'T12:00')), [sel])
   const { items, reload } = useWeek(profile?.id, ws)
   const toast = useToast()
+  const { activities, reload: reloadAct } = useActivities(profile?.id, ws)
   const day = (items ?? []).filter((i) => i.date === sel)
+  const dayAct = (activities ?? []).filter((a) => a.date === sel)
+  const [dir, setDir] = useState<'' | 'l' | 'r'>('')
+  const touch = useRef<{ x: number; y: number } | null>(null)
+
+  async function removeAct(id: string) {
+    await must(supabase.from('activities').delete().eq('id', id))
+    toast('Actividad borrada'); reloadAct()
+  }
 
   async function toggle(id: string, done: boolean) {
     await must(supabase.from('calendar_items').update({ done_at: done ? null : new Date().toISOString() }).eq('id', id))
@@ -23,21 +33,31 @@ export default function Agenda() {
   }
 
   const go = (d: Date) => setParams({ d: iso(d) }, { replace: true })
+  // Cambiar de semana: con las flechas o deslizando el dedo, siempre con animación.
+  const week = (n: number) => { setDir(n > 0 ? 'l' : 'r'); go(addDays(new Date(sel + 'T12:00'), n * 7)) }
+  const onStart = (e: React.TouchEvent) => { touch.current = { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY } }
+  const onEnd = (e: React.TouchEvent) => {
+    const t = touch.current; touch.current = null
+    if (!t) return
+    const dx = e.changedTouches[0]!.clientX - t.x, dy = e.changedTouches[0]!.clientY - t.y
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) week(dx < 0 ? 1 : -1)
+  }
 
   return (
-    <main className="page stack" style={{ ['--gap' as string]: '18px' }}>
+    <main className="page stack" style={{ ['--gap' as string]: '18px', minHeight: '70dvh' }} onTouchStart={onStart} onTouchEnd={onEnd}>
       <div className="row between">
         <h1 className="display h1">Agenda</h1>
         <div className="row" style={{ ['--gap' as string]: '4px' }}>
-          <button className="btn sm ghost" aria-label="Semana anterior" onClick={() => go(addDays(ws, -7))}><Icon name="back" size={18} /></button>
-          <button className="btn sm ghost" onClick={() => go(new Date())}>Hoy</button>
-          <button className="btn sm ghost" aria-label="Semana siguiente" onClick={() => go(addDays(ws, 7))}><Icon name="next" size={18} /></button>
+          <button className="btn sm ghost" aria-label="Semana anterior" onClick={() => week(-1)}><Icon name="back" size={18} /></button>
+          <button className="btn sm ghost" onClick={() => { const t = new Date(); setDir(t < ws ? 'r' : t > addDays(ws, 6) ? 'l' : ''); go(t) }}>Hoy</button>
+          <button className="btn sm ghost" aria-label="Semana siguiente" onClick={() => week(1)}><Icon name="next" size={18} /></button>
         </div>
       </div>
-      <div className="grid" style={{ ['--cols' as string]: 7, gap: 6 }}>
+      <div style={{ overflow: 'hidden', margin: '-4px', padding: '4px' }}>
+      <div key={iso(ws)} className={'grid ' + (dir === 'l' ? 'slide-l' : dir === 'r' ? 'slide-r' : '')} style={{ ['--cols' as string]: 7, gap: 6 }}>
         {DAYS.map((l, i) => {
           const d = addDays(ws, i), k = iso(d), on = k === sel
-          const has = (items ?? []).some((x) => x.date === k && x.kind !== 'rest')
+          const has = (items ?? []).some((x) => x.date === k && x.kind !== 'rest') || (activities ?? []).some((a) => a.date === k)
           return (
             <button key={k} className="press stack" aria-pressed={on} onClick={() => go(d)}
               style={{ ['--gap' as string]: '4px', alignItems: 'center', padding: '10px 0', borderRadius: 16, background: on ? 'var(--blue)' : '#fff', color: on ? '#fff' : 'var(--ink)' }}>
@@ -48,8 +68,10 @@ export default function Agenda() {
           )
         })}
       </div>
+      </div>
       <span className="small mute" style={{ fontWeight: 500, textTransform: 'capitalize' }}>{longDate(sel + 'T12:00')}</span>
-      {items && day.length === 0 && <div className="card empty">Nada programado. Día de descanso.</div>}
+      <div key={sel} className={dir === 'l' ? 'slide-l stack' : dir === 'r' ? 'slide-r stack' : 'stack'} style={{ ['--gap' as string]: '12px' }}>
+      {items && activities && day.length === 0 && dayAct.length === 0 && <div className="card empty">Nada programado. Día de descanso.<br />Pulsa <strong style={{ color: 'var(--blue)' }}>+</strong> para registrar una actividad.</div>}
       {day.map((t, idx) => {
         const isW = t.kind === 'workout'
         const strong = isW && !t.done_at
@@ -74,6 +96,19 @@ export default function Agenda() {
         )
         return <button key={t.id} className="row press enter" style={style} onClick={() => toggle(t.id, !!t.done_at)}>{body}</button>
       })}
+      {dayAct.length > 0 && <span className="small mute" style={{ fontWeight: 600, paddingTop: 4 }}>Actividades registradas</span>}
+      {dayAct.map((a) => (
+        <div key={a.id} className="row enter" style={{ borderRadius: 22, padding: 16, background: '#fff' }}>
+          <span className="avatar" style={{ width: 46, height: 46, borderRadius: 15, background: '#E9F8EF', fontSize: 22 }}>{activityIcon(a.kind)}</span>
+          <span className="stack grow" style={{ ['--gap' as string]: '3px' }}>
+            <span style={{ fontWeight: 600, fontSize: 15 }}>{a.kind}</span>
+            <span className="small mute">{[`${a.duration_min} min`, a.intensity, a.distance_km != null && `${String(a.distance_km).replace('.', ',')} km`, a.calories != null && `${a.calories} kcal`, a.avg_hr != null && `${a.avg_hr} ppm`].filter(Boolean).join(' · ')}</span>
+            {a.notes && <span className="small" style={{ color: 'var(--mute)' }}>{a.notes}</span>}
+          </span>
+          <button className="mute" aria-label="Borrar actividad" onClick={() => removeAct(a.id)} style={{ padding: 6 }}><Icon name="trash" size={18} /></button>
+        </div>
+      ))}
+      </div>
     </main>
   )
 }

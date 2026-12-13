@@ -1,3 +1,4 @@
+import { activityIcon } from '../athlete/ActivitySheet'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { must, supabase, type CalendarItem, type Profile, type Workout } from '../lib/supabase'
@@ -91,6 +92,7 @@ function AgendaTab({ athleteId }: { athleteId: string }) {
   const toast = useToast()
   const [from, setFrom] = useState(() => startOfWeek())
   const [items, setItems] = useState<CalendarItem[]>([])
+  const [acts, setActs] = useState<{ id: string; date: string; kind: string; duration_min: number }[]>([])
   const { rows: workouts } = useList<Workout>('workouts', 'id,name', 'name')
   const { rows: programs } = useList<{ id: string; name: string; weeks: number }>('programs', 'id,name,weeks', 'name')
   const [add, setAdd] = useState({ date: iso(new Date()), kind: 'workout', workout_id: '', title: '' })
@@ -101,6 +103,9 @@ function AgendaTab({ athleteId }: { athleteId: string }) {
     const { data } = await supabase.from('calendar_items').select('*, workouts(id,name)').eq('athlete_id', athleteId)
       .gte('date', iso(from)).lte('date', iso(addDays(from, 27))).order('date')
     setItems((data ?? []) as CalendarItem[])
+    const { data: a } = await supabase.from('activities').select('id,date,kind,duration_min').eq('athlete_id', athleteId)
+      .gte('date', iso(from)).lte('date', iso(addDays(from, 27))).order('created_at')
+    setActs(a ?? [])
   }, [athleteId, from])
   useEffect(() => { load() }, [load])
 
@@ -162,6 +167,9 @@ function AgendaTab({ athleteId }: { athleteId: string }) {
                     <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.done_at ? '✓ ' : ''}{i.workouts?.name ?? i.title ?? KIND_LABEL[i.kind]}</span>
                     <button aria-label="Quitar" onClick={() => remove(i.id)} style={{ opacity: .7 }}><Icon name="x" size={12} /></button>
                   </span>
+                ))}
+                {acts.filter((a) => a.date === k).map((a) => (
+                  <span key={a.id} className="tiny" title={`${a.kind} · ${a.duration_min} min`} style={{ background: '#E9F8EF', color: '#166534', padding: '3px 4px', borderRadius: 6, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activityIcon(a.kind)} {a.duration_min}′</span>
                 ))}
               </div>
             )

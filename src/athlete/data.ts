@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { supabase, type CalendarItem, type Metric } from '../lib/supabase'
+import { supabase, type Activity, type CalendarItem, type Metric } from '../lib/supabase'
 import { addDays, iso, startOfWeek } from '../lib/format'
 
 export function useWeek(athleteId: string | undefined, weekStart: Date) {
@@ -36,3 +36,21 @@ export function weekAdherence(items: CalendarItem[]) {
 export const thisWeek = () => startOfWeek(new Date())
 
 export const KIND_LABEL: Record<string, string> = { workout: 'Entrenamiento', checkin: 'Revisión', task: 'Tarea', rest: 'Descanso' }
+
+/** Actividades adicionales de una semana. Se recargan solas al registrar una nueva. */
+export function useActivities(athleteId: string | undefined, from: Date, days = 7) {
+  const [rows, setRows] = useState<Activity[] | null>(null)
+  const load = useCallback(async () => {
+    if (!athleteId) return
+    const { data } = await supabase.from('activities').select('*').eq('athlete_id', athleteId)
+      .gte('date', iso(from)).lte('date', iso(addDays(from, days - 1))).order('created_at')
+    setRows((data as Activity[]) ?? [])
+  }, [athleteId, from, days])
+  useEffect(() => {
+    load()
+    const on = () => { load() }
+    window.addEventListener('actividad-guardada', on)
+    return () => window.removeEventListener('actividad-guardada', on)
+  }, [load])
+  return { activities: rows, reload: load }
+}

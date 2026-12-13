@@ -1,4 +1,6 @@
-import { NavLink, Outlet, Link } from 'react-router-dom'
+import { useState } from 'react'
+import { NavLink, Outlet, Link, useLocation, useSearchParams } from 'react-router-dom'
+import ActivitySheet from './ActivitySheet'
 import { Icon } from '../ui/Icon'
 import { useSession } from '../lib/session'
 import { Avatar } from '../ui/bits'
@@ -7,7 +9,11 @@ import { useUnread } from '../lib/notify'
 export default function AthleteShell() {
   const { profile } = useSession()
   const unread = useUnread(profile?.id)
+  const loc = useLocation()
+  const [params] = useSearchParams()
+  const [adding, setAdding] = useState(false)
   if (!profile) return null
+  const showFab = loc.pathname === '/' || loc.pathname === '/agenda'
   return (
     <div className="app-shell">
       <div className="shell-scroll"><div className="shell-inner">
@@ -23,6 +29,8 @@ export default function AthleteShell() {
       </header>
       <Outlet />
       </div></div>
+      {showFab && <button className="fab pop" aria-label="Registrar actividad" onClick={() => setAdding(true)}><Icon name="plus" size={28} stroke={2.6} /></button>}
+      {adding && <ActivitySheet athleteId={profile.id} date={loc.pathname === '/agenda' ? params.get('d') ?? undefined : undefined} onClose={() => setAdding(false)} />}
       <nav className="tabbar" aria-label="Secciones">
         <NavLink to="/" end><Icon name="home" /><span>Inicio</span></NavLink>
         <NavLink to="/agenda"><Icon name="calendar" /><span>Agenda</span></NavLink>
