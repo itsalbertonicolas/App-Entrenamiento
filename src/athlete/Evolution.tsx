@@ -25,6 +25,7 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
   const [params] = useSearchParams()
   const revision = params.get('revision')
   const toast = useToast()
+  const [tab, setTab] = useState<'peso' | 'fotos' | 'medidas' | 'pasos'>('peso')
 
   const loadPhotos = async () => {
     const { data } = await supabase.from('progress_photos').select('*').eq('athlete_id', athleteId).order('date', { ascending: false })
@@ -53,9 +54,16 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
     <div className="stack" style={{ ['--gap' as string]: '16px' }}>
       {revision && <div className="card small pop" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)' }}>Revisión: registra tu peso, fotos y medidas de hoy.</div>}
 
-      <MetricCard title="Peso" keys={['weight']} metrics={metrics} canEdit={canEdit} onSave={save} />
+      <div className="seg evo-tabs" role="tablist">
+        {([['peso', 'Peso'], ['fotos', 'Fotos'], ['medidas', 'Medidas'], ['pasos', 'Pasos']] as const).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>
+        ))}
+      </div>
 
-      <section className="card stack" style={{ borderRadius: 24 }}>
+      <div key={tab} className="enter">
+      {tab === 'peso' && <MetricCard title="Peso" keys={['weight']} metrics={metrics} canEdit={canEdit} onSave={save} />}
+
+      {tab === 'fotos' && <section className="card stack" style={{ borderRadius: 24 }}>
         <span className="h2" style={{ fontSize: 15 }}>Fotos</span>
         <span className="small mute">Hazte las fotos con la misma luz y postura que el ejemplo.</span>
         <div className="grid" style={{ ['--cols' as string]: 3, gap: 8 }}>
@@ -81,11 +89,12 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
             {photos.slice(0, 12).map((p) => <Photo key={p.id} path={p.path} label={`${shortDate(p.date)} · ${p.angle}`} />)}
           </div>
         )}
-      </section>
+      </section>}
 
-      <MetricCard title="Medidas" keys={['waist', 'hip', 'chest', 'arm', 'thigh']} metrics={metrics} canEdit={canEdit} onSave={save} list />
+      {tab === 'medidas' && <MetricCard title="Medidas" keys={['waist', 'hip', 'chest', 'arm', 'thigh']} metrics={metrics} canEdit={canEdit} onSave={save} list />}
 
-      <MetricCard title="Pasos" keys={['steps']} metrics={metrics} canEdit={canEdit} onSave={save} />
+      {tab === 'pasos' && <MetricCard title="Pasos" keys={['steps']} metrics={metrics} canEdit={canEdit} onSave={save} />}
+      </div>
     </div>
   )
 }
