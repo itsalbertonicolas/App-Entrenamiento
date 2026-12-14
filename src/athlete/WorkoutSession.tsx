@@ -110,7 +110,7 @@ export default function WorkoutSession() {
             return (
               <section key={e.id} className="card stack enter" style={{ padding: 16, borderRadius: 24 }}>
                 <div className="row">
-                  <button className="avatar press" style={{ width: 52, height: 52, borderRadius: 16, background: yt ? 'var(--ink)' : 'var(--line-2)', color: yt ? '#fff' : 'var(--mute-2)' }}
+                  <button className="avatar press" style={{ width: yt ? 76 : 52, height: 52, flexShrink: 0, borderRadius: 14, background: yt ? `#111 url(https://i.ytimg.com/vi/${yt}/mqdefault.jpg) center/cover` : 'var(--line-2)', color: yt ? '#fff' : 'var(--mute-2)', position: 'relative', overflow: 'hidden', boxShadow: yt ? 'inset 0 0 0 100px rgba(0,0,0,.28)' : 'none' }}
                     onClick={() => yt && setVideo(video === e.id ? null : e.id)} aria-label="Ver vídeo" disabled={!yt}><Icon name="play" fill size={20} /></button>
                   <div className="stack grow" style={{ ['--gap' as string]: '3px' }}>
                     <span style={{ fontWeight: 600 }}>{e.exercises?.name}</span>
