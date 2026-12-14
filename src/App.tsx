@@ -30,6 +30,7 @@ const Workouts = lazy(() => import('./coach/Workouts'))
 const Exercises = lazy(() => import('./coach/Exercises'))
 const Resources = lazy(() => import('./coach/Resources'))
 const CoachMessages = lazy(() => import('./coach/CoachMessages'))
+const CoachChat = lazy(() => import('./coach/CoachMessages').then((m) => ({ default: m.CoachChat })))
 const Business = lazy(() => import('./coach/Business'))
 
 function Gate({ children }: { children: ReactNode }) {
@@ -88,6 +89,7 @@ export default function App() {
                   <Route path="ejercicios" element={<Exercises />} />
                   <Route path="recursos" element={<Resources />} />
                   <Route path="mensajes" element={<CoachMessages />} />
+                  <Route path="mensajes/:id" element={<CoachChat />} />
                   <Route path="negocio" element={<Business />} />
                   <Route path="mas" element={<More />} />
                 </Route>

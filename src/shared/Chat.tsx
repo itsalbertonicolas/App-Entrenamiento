@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { must, supabase, upload, type Message } from '../lib/supabase'
 import { time } from '../lib/format'
 import { Icon } from '../ui/Icon'
@@ -8,7 +9,7 @@ import { CorrectionView } from './CorrectionPlayer'
 import { useToast } from '../ui/Toast'
 
 /** Conversación privada entre un deportista y su entrenador. */
-export default function Chat({ athleteId, meId, bottomOffset = 84 }: { athleteId: string; meId: string; bottomOffset?: number }) {
+export default function Chat({ athleteId, meId, bottomOffset = 84, composerLeft = '50%' }: { athleteId: string; meId: string; bottomOffset?: number; composerLeft?: string }) {
   const [msgs, setMsgs] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
   const [rec, setRec] = useState<MediaRecorder | null>(null)
@@ -89,7 +90,7 @@ export default function Chat({ athleteId, meId, bottomOffset = 84 }: { athleteId
         const me = m.sender_id === meId
         return (
           <div key={m.id} className="enter" style={{ display: 'flex', justifyContent: me ? 'flex-end' : 'flex-start' }}>
-            <div style={{ maxWidth: '78%', padding: m.kind === 'text' ? '11px 14px' : 6, borderRadius: 20, fontSize: 14, lineHeight: 1.45,
+            <div style={{ maxWidth: '78%', width: m.kind === 'text' || m.kind === 'audio' ? undefined : 'min(78%, 360px)', minWidth: 0, padding: m.kind === 'text' ? '11px 14px' : 6, borderRadius: 20, fontSize: 14, lineHeight: 1.45,
               background: me ? 'var(--blue)' : '#fff', color: me ? '#fff' : 'var(--ink)', [me ? 'borderBottomRightRadius' : 'borderBottomLeftRadius']: 6, overflowWrap: 'anywhere' }}>
               {m.kind === 'text' ? m.body : <Media m={m} />}
               <div className="tiny" style={{ opacity: .65, textAlign: 'right', marginTop: 2, padding: m.kind === 'text' ? 0 : '0 6px 2px' }}>{time(m.created_at)}</div>
@@ -98,7 +99,7 @@ export default function Chat({ athleteId, meId, bottomOffset = 84 }: { athleteId
         )
       })}
       <div ref={end} />
-      <div className="row" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 520, bottom: `calc(${bottomOffset}px + env(safe-area-inset-bottom))`, padding: '10px 12px', background: 'var(--bg)', ['--gap' as string]: '8px', zIndex: 10 }}>
+      {createPortal(<div className="row chat-composer" style={{ position: 'fixed', left: composerLeft, transform: 'translateX(-50%)', width: '100%', maxWidth: 560, bottom: `calc(${bottomOffset}px + env(safe-area-inset-bottom))`, padding: '10px 12px', background: 'var(--bg)', ['--gap' as string]: '8px', zIndex: 10 }}>
         <label className="avatar press" style={{ width: 42, height: 42, background: '#fff', color: 'var(--ink)', cursor: 'pointer' }} aria-label="Enviar foto o vídeo">
           <Icon name="camera" size={20} />
           <input type="file" accept="image/*,video/*" className="visually-hidden" onChange={(e) => { sendFile(e.target.files?.[0]); e.target.value = '' }} />
@@ -110,14 +111,14 @@ export default function Chat({ athleteId, meId, bottomOffset = 84 }: { athleteId
           aria-label={draft ? 'Enviar' : rec ? 'Detener y enviar audio' : 'Grabar audio'} onClick={draft ? sendText : toggleRecord}>
           <Icon name={draft ? 'send' : rec ? 'pause' : 'mic'} size={18} />
         </button>
-      </div>
+      </div>, document.body)}
     </div>
   )
 }
 
 function Media({ m }: { m: Message }) {
   if (m.media_path?.endsWith('.json')) return (
-    <div style={{ width: 'min(78vw, 420px)' }}>
+    <div style={{ width: '100%', minWidth: 0, overflow: 'hidden', borderRadius: 16 }}>
       {m.body && <div className="small" style={{ padding: '6px 8px 8px', fontWeight: 600 }}>🎥 {m.body}</div>}
       <CorrectionView path={m.media_path} />
     </div>

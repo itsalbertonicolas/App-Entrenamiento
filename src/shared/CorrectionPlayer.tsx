@@ -206,7 +206,7 @@ export function CorrectionView({ path }: { path: string }) {
     })()
     return () => { live = false }
   }, [path])
-  if (st === 'gone') return <div className="small mute">Esta corrección ya ha caducado y se ha borrado.</div>
+  if (st === 'gone') return <div className="small" style={{ opacity: .75, padding: "4px 8px" }}>Esta corrección ya ha caducado y se ha borrado.</div>
   if (!st) return <div className="small mute">Cargando corrección…</div>
   return <CorrectionPlayer data={st.data} videoUrl={st.video} audioUrl={st.audio} />
 }

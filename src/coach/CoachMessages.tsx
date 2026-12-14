@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import Chat from '../shared/Chat'
+import { Icon } from '../ui/Icon'
 import { supabase } from '../lib/supabase'
 import { useSession } from '../lib/session'
 import { time, shortDate } from '../lib/format'
@@ -31,7 +33,7 @@ export default function CoachMessages() {
         {list.map((c) => {
           const l = last[c.id]
           return (
-            <Link key={c.id} to={`/entrenador/clientes/${c.id}?tab=mensajes`} className="list-row press" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <Link key={c.id} to={`/entrenador/mensajes/${c.id}`} className="list-row press" style={{ textDecoration: 'none', color: 'inherit' }}>
               <Avatar name={c.full_name} path={c.avatar_path} size={44} />
               <span className="stack grow" style={{ ['--gap' as string]: '2px' }}>
                 <span className="row between"><strong style={{ fontSize: 14 }}>{c.full_name}</strong>{l && <span className="tiny mute">{new Date(l.created_at).toDateString() === today ? time(l.created_at) : shortDate(l.created_at)}</span>}</span>
@@ -42,6 +44,26 @@ export default function CoachMessages() {
           )
         })}
       </section>
+    </div>
+  )
+}
+
+/** Chat con un cliente: solo conversación, con la caja de escribir fija abajo. */
+export function CoachChat() {
+  const { id } = useParams()
+  const { profile } = useSession()
+  const nav = useNavigate()
+  const [c, setC] = useState<{ full_name: string; avatar_path: string | null } | null>(null)
+  useEffect(() => { if (id) supabase.from('profiles').select('full_name, avatar_path').eq('id', id).single().then(({ data }) => setC(data)) }, [id])
+  if (!profile || !id) return <Loading />
+  return (
+    <div className="stack" style={{ ['--gap' as string]: '12px', maxWidth: 640 }}>
+      <div className="row" style={{ ['--gap' as string]: '10px', position: 'sticky', top: 0, zIndex: 5, background: 'var(--bg)', padding: '6px 0 10px' }}>
+        <button className="avatar press" style={{ width: 38, height: 38, background: '#fff', color: 'var(--ink)' }} onClick={() => nav('/entrenador/mensajes')} aria-label="Volver a mensajes"><Icon name="back" size={18} /></button>
+        <Avatar name={c?.full_name ?? 'Cliente'} path={c?.avatar_path} size={40} />
+        <strong className="grow">{c?.full_name ?? ''}</strong>
+      </div>
+      <Chat athleteId={id} meId={profile.id} bottomOffset={window.innerWidth > 860 ? 0 : 72} composerLeft={window.innerWidth > 860 ? '592px' : '50%'} />
     </div>
   )
 }

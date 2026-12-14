@@ -8,16 +8,16 @@ import { Avatar, LineChart, Loading } from '../ui/bits'
 import { Icon } from '../ui/Icon'
 import { useToast } from '../ui/Toast'
 import { EvolutionView } from '../athlete/Evolution'
-import Chat from '../shared/Chat'
 import { STATUS_STYLE, useList } from './data'
 import PlanCalendar from './PlanCalendar'
 
-const TABS = [['planificacion', 'Planificación'], ['entrenos', 'Entrenos'], ['evolucion', 'Evolución'], ['resumen', 'Información'], ['archivos', 'Archivos'], ['mensajes', 'Mensajes'], ['pagos', 'Pagos']] as const
+const TABS = [['planificacion', 'Planificación'], ['entrenos', 'Entrenos'], ['evolucion', 'Evolución'], ['resumen', 'Información'], ['archivos', 'Archivos'], ['pagos', 'Pagos']] as const
 
 export default function ClientDetail() {
   const { id = '' } = useParams()
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'agenda' ? 'planificacion' : params.get('tab') ?? 'planificacion'
+  const raw = params.get('tab')
+  const tab = !raw || raw === 'agenda' || raw === 'mensajes' ? 'planificacion' : raw
   const { profile: me } = useSession()
   const [p, setP] = useState<Profile | null>(null)
   const load = useCallback(() => supabase.from('profiles').select('*').eq('id', id).single().then(({ data }) => setP(data)), [id])
@@ -36,7 +36,7 @@ export default function ClientDetail() {
         </div>
       </div>
       <div className="tab-scroll" role="tablist">
-        {TABS.filter(([k]) => !(isMe && (k === 'mensajes' || k === 'pagos'))).map(([k, l]) => (
+        {TABS.filter(([k]) => !(isMe && k === 'pagos')).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className="chip" style={{ flexShrink: 0 }} aria-pressed={tab === k} onClick={() => setParams({ tab: k }, { replace: true })}>{l}</button>
         ))}
       </div>
@@ -46,7 +46,6 @@ export default function ClientDetail() {
         {tab === 'entrenos' && <LogsTab athleteId={p.id} />}
         {tab === 'evolucion' && <EvolutionView athleteId={p.id} canEdit={false} />}
         {tab === 'archivos' && <FilesTab athleteId={p.id} />}
-        {tab === 'mensajes' && <div style={{ maxWidth: 640 }}><Chat athleteId={p.id} meId={me.id} bottomOffset={window.innerWidth > 860 ? 0 : 72} /></div>}
         {tab === 'pagos' && <PaymentsTab athleteId={p.id} coachId={me.id} />}
       </div>
     </div>
