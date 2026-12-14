@@ -1,29 +1,28 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { must, supabase, upload } from '../lib/supabase'
+import { copyMedia, must, supabase, upload } from '../lib/supabase'
 import { Icon } from '../ui/Icon'
 import { useToast } from '../ui/Toast'
+import { CorrectionPlayer, drawStrokes, type CorrEvent, type CorrectionData, type Pt, type Stroke } from '../shared/CorrectionPlayer'
 
-type Pt = [number, number]
-type Stroke = { tool: 'pen' | 'line' | 'circle'; color: string; pts: Pt[] }
 const COLORS = ['#EF4444', '#FACC15', '#22C55E', '#3B82F6', '#FFFFFF']
+type Live = Stroke & { trace: [number, number, number][] } // puntos con su momento (performance.now)
 
 /**
  * Estudio de corrección: el entrenador ve el vídeo del cliente, lo adelanta o atrasa, dibuja encima
- * y graba la imagen (vídeo + dibujos) con su voz. Al guardar, llega al cliente por el chat.
+ * y graba su voz. Se guarda la voz + todo lo que hizo con el vídeo, y el cliente lo ve reproducido igual.
  */
-export default function CorrectionStudio({ src, videoId, athleteId, logId, coachId, exercises, defaultExercise, onClose, onSaved }: {
-  src: string; videoId: string; athleteId: string; logId: string; coachId: string
+export default function CorrectionStudio({ src, videoPath, videoId, athleteId, logId, coachId, exercises, defaultExercise, onClose, onSaved }: {
+  src: string; videoPath: string; videoId: string; athleteId: string; logId: string; coachId: string
   exercises: { id: string; name: string }[]; defaultExercise: string | null; onClose: () => void; onSaved: () => void
 }) {
   const toast = useToast()
   const video = useRef<HTMLVideoElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const strokes = useRef<Stroke[]>([])
-  const drawing = useRef<Stroke | null>(null)
+  const drawing = useRef<Live | null>(null)
   const sized = useRef(false)
-  const tick = useRef(0)
-  const track = useRef<(MediaStreamTrack & { requestFrame?: () => void }) | null>(null)
+  const recRef = useRef<{ start: number; events: CorrEvent[] } | null>(null)
   const [, force] = useState(0)
   const [tool, setTool] = useState<Stroke['tool']>('line')
   const [color, setColor] = useState(COLORS[0]!)
@@ -33,12 +32,16 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
   const [speed, setSpeed] = useState(1)
   const [rec, setRec] = useState<{ r: MediaRecorder; mic: MediaStream; start: number } | null>(null)
   const [elapsed, setElapsed] = useState(0)
-  const [result, setResult] = useState<{ blob: Blob; url: string } | null>(null)
+  const [result, setResult] = useState<{ blob: Blob; url: string; data: CorrectionData } | null>(null)
   const [exId, setExId] = useState(defaultExercise ?? exercises[0]?.id ?? '')
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
 
-  // Pinta en el lienzo el fotograma actual + los dibujos, continuamente (también sirve de fuente para la grabación).
+  // Anota lo que hace el entrenador mientras graba (momento en ms desde que empezó a grabar)
+  const now = () => (recRef.current ? performance.now() - recRef.current.start : 0)
+  const log = (e: Record<string, unknown>) => { if (recRef.current) recRef.current.events.push({ t: now(), ...e } as CorrEvent) }
+
+  // Pinta en el lienzo el fotograma actual + los dibujos, continuamente.
   useEffect(() => {
     let raf = 0
     const loop = () => {
@@ -47,23 +50,7 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
         if (!sized.current) { sized.current = true; const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k) }
         const g = c.getContext('2d')!
         g.drawImage(v, 0, 0, c.width, c.height)
-        const lw = Math.max(3, c.width * 0.006)
-        for (const s of [...strokes.current, ...(drawing.current ? [drawing.current] : [])]) {
-          g.strokeStyle = s.color; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'
-          g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 4
-          const P = s.pts.map(([x, y]) => [x * c.width, y * c.height] as const)
-          g.beginPath()
-          if (s.tool === 'circle' && P.length > 1) {
-            const [a, b] = [P[0]!, P.at(-1)!]
-            g.ellipse((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(b[0] - a[0]) / 2, Math.abs(b[1] - a[1]) / 2, 0, 0, Math.PI * 2)
-          } else if (s.tool === 'line' && P.length > 1) { g.moveTo(...P[0]!); g.lineTo(...P.at(-1)!) }
-          else P.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)))
-          g.stroke(); g.shadowBlur = 0
-        }
-        // píxel casi invisible que cambia en cada fotograma: el iPhone deja de grabar imagen si el dibujo no cambia (vídeo en pausa)
-        tick.current = (tick.current + 1) % 2
-        g.fillStyle = tick.current ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.02)'; g.fillRect(c.width - 1, c.height - 1, 1, 1)
-        track.current?.requestFrame?.() // fuerza un fotograma aunque el vídeo esté en pausa
+        drawStrokes(g, c.width, c.height, [...strokes.current, ...(drawing.current ? [drawing.current] : [])])
         setT((old) => (Math.abs(old - v.currentTime) > 0.03 ? v.currentTime : old))
       }
       raf = requestAnimationFrame(loop)
@@ -84,46 +71,86 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
     const r = e.currentTarget.getBoundingClientRect()
     return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]
   }
-  const down = (e: RPointerEvent<HTMLCanvasElement>) => { e.currentTarget.setPointerCapture(e.pointerId); drawing.current = { tool, color, pts: [pos(e)] } }
+  const down = (e: RPointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const p = pos(e)
+    drawing.current = { tool, color, pts: [p], trace: [[p[0], p[1], performance.now()]] }
+  }
   const move = (e: RPointerEvent<HTMLCanvasElement>) => {
     const d = drawing.current; if (!d) return
     const p = pos(e)
+    d.trace.push([p[0], p[1], performance.now()])
     if (d.tool === 'pen') d.pts.push(p); else d.pts = [d.pts[0]!, p]
   }
-  const up = () => { const d = drawing.current; drawing.current = null; if (d && d.pts.length > 1) { strokes.current.push(d); force((x) => x + 1) } }
+  const up = () => {
+    const d = drawing.current; drawing.current = null
+    if (!d || d.pts.length < 2) return
+    strokes.current.push({ tool: d.tool, color: d.color, pts: d.pts })
+    const r = recRef.current
+    if (r) {
+      const times = d.trace.map((x) => Math.max(0, Math.round(x[2] - r.start)))
+      r.events.push({ t: times[0]!, k: 'stroke', s: { tool: d.tool, color: d.color, pts: d.trace.map((x) => [x[0], x[1]] as Pt), times } })
+    }
+    force((x) => x + 1)
+  }
+  const undo = () => { strokes.current.pop(); log({ k: 'undo' }); force((x) => x + 1) }
+  const clear = () => { strokes.current = []; log({ k: 'clear' }); force((x) => x + 1) }
 
-  const seek = (s: number) => { const v = video.current; if (v) v.currentTime = Math.min(Math.max(0, s), v.duration || 0) }
-  const toggle = () => { const v = video.current; if (!v) return; if (v.paused) { v.play(); setPlaying(true) } else { v.pause(); setPlaying(false) } }
+  const seek = (s: number) => {
+    const v = video.current; if (!v) return
+    v.currentTime = Math.min(Math.max(0, s), v.duration || 0)
+    log({ k: 'seek', vt: v.currentTime })
+  }
+  const toggle = () => {
+    const v = video.current; if (!v) return
+    if (v.paused) { if (v.ended) v.currentTime = 0; v.play(); setPlaying(true); log({ k: 'play', vt: v.currentTime }) }
+    else { v.pause(); setPlaying(false); log({ k: 'pause', vt: v.currentTime }) }
+  }
+  const changeSpeed = (s: number) => { setSpeed(s); log({ k: 'rate', rate: s, vt: video.current?.currentTime ?? 0 }) }
 
   async function startRec() {
     try {
       const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
-      const stream = (canvas.current as HTMLCanvasElement & { captureStream(fps?: number): MediaStream }).captureStream(30)
-      track.current = stream.getVideoTracks()[0] ?? null
-      mic.getAudioTracks().forEach((tr) => stream.addTrack(tr))
-      const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m)) ?? ''
-      const r = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 2_000_000, audioBitsPerSecond: 96_000 })
+      const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported(m))
+      const r = new MediaRecorder(mic, mime ? { mimeType: mime, audioBitsPerSecond: 64_000 } : undefined)
       const chunks: Blob[] = []
       r.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+      const v = video.current!
+      const startState = { vt: v.currentTime, playing: !v.paused, rate: speed, strokes: strokes.current.map((x) => ({ ...x, pts: [...x.pts] })) }
       r.onstop = () => {
-        track.current = null
         mic.getTracks().forEach((tr) => tr.stop())
-        const blob = new Blob(chunks, { type: (r.mimeType || mime || 'video/webm').split(';')[0] })
-        setResult({ blob, url: URL.createObjectURL(blob) })
+        const info = recRef.current; recRef.current = null
+        const blob = new Blob(chunks, { type: (r.mimeType || mime || 'audio/webm').split(';')[0] })
+        const data: CorrectionData = {
+          v: 1, video: '', audio: '', duration: Math.round(info ? performance.now() - info.start : 0),
+          aspect: v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9,
+          start: startState, events: info?.events ?? [],
+        }
+        setResult({ blob, url: URL.createObjectURL(blob), data })
       }
-      r.start() // sin trozos: en el iPhone los trozos dejan el vídeo cortado
+      r.start()
+      recRef.current = { start: performance.now(), events: [] }
       setElapsed(0); setRec({ r, mic, start: Date.now() })
     } catch { toast('No se pudo usar el micrófono. Revisa los permisos del navegador.') }
   }
-  const stopRec = () => { rec?.r.stop(); setRec(null); video.current?.pause(); setPlaying(false) }
+  const stopRec = () => {
+    const v = video.current
+    if (v && !v.paused) { v.pause(); log({ k: 'pause', vt: v.currentTime }) }
+    setPlaying(false)
+    rec?.r.stop(); setRec(null)
+  }
 
   async function save() {
     if (!result) return
     if (!exId) return toast('Elige el ejercicio')
     setSaving(true)
     try {
-      const ext = result.blob.type.includes('mp4') ? 'mp4' : 'webm'
-      const path = await upload(`correccion/${athleteId}/${Date.now()}.${ext}`, result.blob)
+      const base = `correccion/${athleteId}/${Date.now()}`
+      const vext = (videoPath.split('.').pop() || 'mp4').replace(/[^\w]/g, '')
+      const videoCopy = await copyMedia(videoPath, `${base}/video.${vext}`) // se guarda junto a la corrección (dura 90 días)
+      const audio = await upload(`${base}/voz.${result.blob.type.includes('mp4') ? 'm4a' : 'webm'}`, result.blob)
+      const data: CorrectionData = { ...result.data, video: videoCopy, audio }
+      const path = await upload(`${base}/correccion.json`, new Blob([JSON.stringify(data)], { type: 'application/json' }))
       const exName = exercises.find((x) => x.id === exId)?.name ?? 'ejercicio'
       const c = await must(supabase.from('corrections').insert({ log_id: logId, exercise_id: exId, coach_id: coachId, body: note.trim() || 'Corrección en vídeo', video_path: path, technique_video_id: videoId }).select('id').single())
       await must(supabase.from('messages').insert({ athlete_id: athleteId, sender_id: coachId, kind: 'video', media_path: path, body: `Corrección · ${exName}${note.trim() ? ': ' + note.trim() : ''}`, correction_id: c.id }))
@@ -140,12 +167,12 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
         <div className="row between">
           <button className="small" style={{ color: '#A9AFBF' }} onClick={() => { if (rec) stopRec(); onClose() }}>‹ Cerrar</button>
           <strong>Corrección en vídeo</strong>
-          <span className="tiny" style={{ width: 50, textAlign: 'right', color: '#5B6170' }}>v3</span>
+          <span className="tiny" style={{ width: 50, textAlign: 'right', color: '#5B6170' }}>v4</span>
         </div>
 
         {result ? (
           <div className="stack pop" style={{ ['--gap' as string]: '12px' }}>
-            <video src={result.url} controls playsInline style={{ width: '100%', maxHeight: '58vh', borderRadius: 14, background: '#000' }} />
+            <CorrectionPlayer data={result.data} videoUrl={src} audioUrl={result.url} dark />
             {exercises.length > 1 && (
               <div className="row wrap" style={{ ['--gap' as string]: '6px' }}>
                 {exercises.map((x) => <button key={x.id} className="chip" aria-pressed={exId === x.id} onClick={() => setExId(x.id)}>{x.name}</button>)}
@@ -165,7 +192,7 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
               {rec && <span className="pop" style={{ position: 'absolute', top: 10, left: 10, background: '#DC2626', color: '#fff', padding: '4px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700 }}>● REC {mmss(elapsed)}</span>}
             </div>
             <video ref={video} src={src} playsInline muted preload="auto" crossOrigin="anonymous" style={{ position: 'fixed', left: 0, top: 0, width: 2, height: 2, opacity: 0, pointerEvents: 'none' }}
-              onLoadedMetadata={(e) => setDur(e.currentTarget.duration)} onEnded={() => setPlaying(false)} />
+              onLoadedMetadata={(e) => setDur(e.currentTarget.duration)} onEnded={(e) => { setPlaying(false); log({ k: 'pause', vt: e.currentTarget.duration || 0 }) }} />
 
             <input type="range" min={0} max={dur || 0} step={0.01} value={t} onChange={(e) => seek(Number(e.target.value))} aria-label="Posición del vídeo" style={{ width: '100%', accentColor: '#3B82F6' }} />
             <div className="row between wrap" style={{ ['--gap' as string]: '8px', justifyContent: 'center' }}>
@@ -178,7 +205,7 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
                 <button className="btn sm" style={{ background: '#24262F' }} onClick={() => seek(t + 1)} aria-label="Adelante 1 segundo">+1s</button>
               </div>
               <div className="seg" style={{ background: '#24262F' }}>
-                {[0.25, 0.5, 1].map((s) => <button key={s} aria-pressed={speed === s} onClick={() => setSpeed(s)} style={speed === s ? {} : { color: '#A9AFBF' }}>{s === 1 ? '1x' : s + 'x'}</button>)}
+                {[0.25, 0.5, 1].map((s) => <button key={s} aria-pressed={speed === s} onClick={() => changeSpeed(s)} style={speed === s ? {} : { color: '#A9AFBF' }}>{s === 1 ? '1x' : s + 'x'}</button>)}
               </div>
             </div>
 
@@ -190,14 +217,14 @@ export default function CorrectionStudio({ src, videoId, athleteId, logId, coach
                 {COLORS.map((c) => <button key={c} aria-label={`Color ${c}`} aria-pressed={color === c} onClick={() => setColor(c)} style={{ width: 28, height: 28, borderRadius: '50%', background: c, border: color === c ? '3px solid #fff' : '2px solid #24262F', boxShadow: color === c ? '0 0 0 2px #3B82F6' : 'none' }} />)}
               </div>
               <div className="row" style={{ ['--gap' as string]: '6px' }}>
-                <button className="btn sm" style={{ background: '#24262F' }} onClick={() => { strokes.current.pop(); force((x) => x + 1) }}>Deshacer</button>
-                <button className="btn sm" style={{ background: '#24262F' }} onClick={() => { strokes.current = []; force((x) => x + 1) }}>Borrar</button>
+                <button className="btn sm" style={{ background: '#24262F' }} onClick={undo}>Deshacer</button>
+                <button className="btn sm" style={{ background: '#24262F' }} onClick={clear}>Borrar</button>
               </div>
             </div>
 
             {rec
               ? <button className="btn block" style={{ height: 54, fontSize: 16, background: '#DC2626' }} onClick={stopRec}>■ Terminar grabación</button>
-              : <button className="btn block" style={{ height: 54, fontSize: 16 }} onClick={startRec}>● Grabar corrección (imagen + voz)</button>}
+              : <button className="btn block" style={{ height: 54, fontSize: 16 }} onClick={startRec}>● Grabar corrección con tu voz</button>}
             <span className="tiny" style={{ color: '#A9AFBF', textAlign: 'center' }}>Mientras grabas puedes reproducir, parar, ir adelante o atrás y dibujar: todo queda en la grabación junto a tu voz.</span>
           </>
         )}

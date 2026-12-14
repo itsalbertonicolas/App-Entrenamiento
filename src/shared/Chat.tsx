@@ -4,6 +4,7 @@ import { time } from '../lib/format'
 import { Icon } from '../ui/Icon'
 import { useSigned } from '../ui/bits'
 import { shrinkVideo } from '../lib/video'
+import { CorrectionView } from './CorrectionPlayer'
 import { useToast } from '../ui/Toast'
 
 /** Conversación privada entre un deportista y su entrenador. */
@@ -115,6 +116,16 @@ export default function Chat({ athleteId, meId, bottomOffset = 84 }: { athleteId
 }
 
 function Media({ m }: { m: Message }) {
+  if (m.media_path?.endsWith('.json')) return (
+    <div style={{ width: 'min(78vw, 420px)' }}>
+      {m.body && <div className="small" style={{ padding: '6px 8px 8px', fontWeight: 600 }}>🎥 {m.body}</div>}
+      <CorrectionView path={m.media_path} />
+    </div>
+  )
+  return <PlainMedia m={m} />
+}
+
+function PlainMedia({ m }: { m: Message }) {
   const src = useSigned(m.media_path)
   const [gone, setGone] = useState(false)
   if (gone) return <span className="small mute" style={{ padding: 8, display: 'block' }}>{m.body ? m.body + ' · ' : ''}Este archivo ya ha caducado y se ha borrado.</span>

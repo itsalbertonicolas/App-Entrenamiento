@@ -114,3 +114,10 @@ async function uploadInParts(path: string, body: Blob, type: string, onProgress?
     throw e
   }
 }
+
+// Copia un archivo de R2 dentro del mismo cliente (sin pasar por el móvil)
+export async function copyMedia(from: string, to: string) {
+  const r = await fetch(`${mediaUrl(to)}?mpu=copy&from=${encodeURIComponent(from)}`, { method: 'POST', headers: await authHeaders() })
+  if (!r.ok) throw new Error(await errorOf(r))
+  return to
+}

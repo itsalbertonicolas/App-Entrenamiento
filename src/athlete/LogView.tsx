@@ -6,6 +6,7 @@ import { Loading, useSigned } from '../ui/bits'
 import { shrinkVideo } from '../lib/video'
 import { useToast } from '../ui/Toast'
 import { Icon } from '../ui/Icon'
+import { CorrectionView } from '../shared/CorrectionPlayer'
 
 type SetLog = { id: string; exercise_id: string; set_number: number; weight: number | null; reps: number | null; rir: number | null; notes: string | null; exercises: { name: string } }
 type Corr = { id: string; exercise_id: string; body: string; created_at: string; seen_at: string | null; video_path: string | null }
@@ -115,6 +116,11 @@ export default function LogView() {
 }
 
 export function VideoBox({ path }: { path: string }) {
+  if (path.endsWith('.json')) return <CorrectionView path={path} />
+  return <PlainVideo path={path} />
+}
+
+function PlainVideo({ path }: { path: string }) {
   const src = useSigned(path)
   const [gone, setGone] = useState(false)
   if (gone) return <div className="small mute">Este vídeo ya ha caducado y se ha borrado.</div>

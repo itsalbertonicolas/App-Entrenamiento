@@ -132,7 +132,7 @@ export default function Corrections() {
         )}
       </div>
       {studio && cur && (
-        <CorrectionStudio src={studio.src} videoId={studio.v.id} athleteId={cur.athlete_id} logId={cur.id} coachId={profile!.id}
+        <CorrectionStudio src={studio.src} videoPath={studio.v.path} videoId={studio.v.id} athleteId={cur.athlete_id} logId={cur.id} coachId={profile!.id}
           exercises={[...byEx.entries()].map(([id, l]) => ({ id, name: l[0]!.exercises.name }))} defaultExercise={studio.v.exercise_id}
           onClose={() => setStudio(null)} onSaved={() => { setStudio(null); loadLog(); loadLogs() }} />
       )}

@@ -1,4 +1,4 @@
-import { type Env, canWrite, checkSig, cleanPath, getUser, json } from '../../_lib'
+import { type Env, canRead, canWrite, checkSig, cleanPath, getUser, json, ownerOf } from '../../_lib'
 
 type Ctx = { request: Request; env: Env; params: { path?: string[] } }
 const keyOf = (params: Ctx['params']) => cleanPath((params.path ?? []).join('/'))
@@ -64,6 +64,16 @@ export const onRequestPost = async ({ request, env, params }: Ctx) => {
   if (!(await canWrite(env, user, key))) return json({ error: 'Sin permiso' }, 403)
   const u = new URL(request.url)
   const op = u.searchParams.get('mpu')
+  if (op === 'copy') {
+    // copia un archivo del mismo cliente (p. ej. el vídeo de técnica dentro de su corrección)
+    const from = cleanPath(u.searchParams.get('from') ?? '')
+    if (!from || ownerOf(from) !== ownerOf(key) || !(await canRead(env, user, from))) return json({ error: 'Sin permiso' }, 403)
+    if (await env.MEDIA.head(key)) return json({ error: 'Ya existe' }, 409)
+    const obj = await env.MEDIA.get(from)
+    if (!obj) return json({ error: 'El vídeo original ya no existe' }, 404)
+    await env.MEDIA.put(key, obj.body, { httpMetadata: obj.httpMetadata })
+    return json({ path: key })
+  }
   if (op === 'create') {
     if (Number(u.searchParams.get('size') ?? 0) > MAX_TOTAL) return json({ error: 'El archivo es demasiado grande (máx. 1 GB)' }, 413)
     if (await env.MEDIA.head(key)) return json({ error: 'Ya existe' }, 409)
