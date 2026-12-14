@@ -238,3 +238,39 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .prog-banner.calm { background: var(--blue-soft); color: var(--blue-deep) }
 .prog-pill { flex-shrink: 0; font-size: 13px; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: var(--line-2); color: var(--mute) }
 .prog-pill.up { background: #DCFCE7; color: #15803D }
+
+/* Celebración de récord */
+.prb { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+  background: radial-gradient(circle at 50% 40%, rgba(30,41,82,.72), rgba(3,6,18,.92)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade .35s ease both; overflow: hidden; color: #fff }
+.prb-stage { position: relative; width: 100%; max-width: 360px; height: 220px; display: grid; place-items: center; flex-shrink: 0; animation: prbRise .6s .95s cubic-bezier(.3,.8,.3,1) both }
+@keyframes prbRise { from { transform: translateY(18vh) } to { transform: none } }
+.prb-stage > * { position: absolute; left: 50%; top: 50% }
+.prb-flash { width: 40px; height: 40px; margin: -20px; border-radius: 50%; background: radial-gradient(#fff, rgba(253,224,71,.9) 40%, transparent 70%); animation: prbFlash .7s .12s ease-out both }
+@keyframes prbFlash { 0% { transform: scale(0); opacity: 1 } 60% { opacity: .9 } 100% { transform: scale(14); opacity: 0 } }
+.prb-ring { width: 120px; height: 120px; margin: -60px; border-radius: 50%; border: 3px solid rgba(250,204,21,.9); animation: prbRing .9s .18s ease-out both }
+.prb-ring.r2 { border-color: rgba(96,165,250,.8); animation-delay: .3s }
+.prb-ring.r3 { border-color: rgba(255,255,255,.6); animation-delay: .42s }
+@keyframes prbRing { from { transform: scale(.2); opacity: 1 } to { transform: scale(3.4); opacity: 0; border-width: 1px } }
+.prb-rays { width: 300px; height: 300px; margin: -150px; border-radius: 50%; opacity: 0;
+  background: repeating-conic-gradient(rgba(250,204,21,.22) 0 8deg, transparent 8deg 24deg); -webkit-mask: radial-gradient(closest-side, #000 30%, transparent); mask: radial-gradient(closest-side, #000 30%, transparent);
+  animation: prbRaysIn .6s .35s ease both, prbSpin 14s linear infinite }
+@keyframes prbRaysIn { to { opacity: 1 } }
+@keyframes prbSpin { to { rotate: 360deg } }
+.prb-p { margin: -4px; opacity: 0; animation: prbP 1.2s cubic-bezier(.15,.7,.3,1) both }
+@keyframes prbP { 0% { opacity: 1; transform: translate(0,0) scale(.4) } 70% { opacity: 1 } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1) rotate(200deg) } }
+.prb-trophy { width: 112px; height: 112px; margin: -56px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(135deg, #FDE047, #F59E0B 60%, #D97706); box-shadow: 0 0 0 8px rgba(250,204,21,.18), 0 0 60px 10px rgba(250,204,21,.45); animation: prbPop .7s .15s cubic-bezier(.2,1.7,.4,1) both }
+@keyframes prbPop { from { transform: scale(0) rotate(-25deg) } to { transform: none } }
+.prb-body { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 18px; margin-top: 6px }
+.prb-title { font-size: 34px; font-weight: 800; letter-spacing: -.02em; text-align: center; background: linear-gradient(180deg, #FFF 30%, #FDE68A); -webkit-background-clip: text; background-clip: text; color: transparent; animation: pop .5s 1s var(--ease) both }
+.prb-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px; border-radius: 20px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); animation: pop .5s var(--ease) both }
+.prb-ex { font-weight: 600; font-size: 15px; opacity: .9 }
+.prb-now { font-size: 26px; font-weight: 800; color: #FDE047 }
+.prb-before { font-size: 13px; opacity: .65 }
+.prb-btn { width: 100%; height: 54px; border-radius: 18px; background: #fff; color: var(--ink); font-weight: 700; font-size: 16px; animation: pop .5s 1.3s var(--ease) both }
+@media (prefers-reduced-motion: reduce) { .prb *, .prb { animation-duration: .01s !important; animation-delay: 0s !important } }
+.prb-word { transform: translate(-50%, -50%); white-space: nowrap; text-align: center; font-size: 58px; line-height: .95; font-weight: 900; letter-spacing: -.03em; text-transform: uppercase;
+  background: linear-gradient(180deg, #FFFFFF 20%, #FDE047 75%, #F59E0B); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 22px rgba(250,204,21,.55)); animation: prbWord .75s .12s cubic-bezier(.2,1.6,.4,1) both }
+@keyframes prbWord { 0% { transform: translate(-50%, -50%) scale(0); opacity: 0 } 60% { opacity: 1 } 100% { transform: translate(-50%, -50%) scale(1) } }
+.prb-word small { display: block; font-size: .62em; letter-spacing: .02em; margin-top: 4px }

@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { must, supabase, type CalendarItem, type WorkoutExercise } from '../lib/supabase'
 import { useSession } from '../lib/session'
 import { youtubeId } from '../lib/format'
+import { PrBurst } from '../shared/PrBurst'
 import { Timer, type TimerHandle } from './Timer'
 import { Icon } from '../ui/Icon'
 import { Loading } from '../ui/bits'
@@ -212,23 +213,7 @@ export default function WorkoutSession() {
           </div>
         </div>, document.body)}
 
-      {prs && createPortal(
-        <div className="modal-back" style={{ alignItems: 'center' }}>
-          <div className="modal pop stack" role="dialog" aria-label="Nuevo récord" style={{ borderRadius: 26, margin: 16, width: 'calc(100% - 32px)', textAlign: 'center', alignItems: 'center', ['--gap' as string]: '14px', position: 'relative', overflow: 'hidden' }}>
-            <Confetti />
-            <span className="avatar pr-badge" style={{ width: 72, height: 72, background: 'linear-gradient(135deg,#FACC15,#F59E0B)', color: '#fff' }}><Icon name="trophy" size={34} stroke={2.2} /></span>
-            <h2 className="display" style={{ fontSize: 24 }}>{prs.list.length === 1 ? '¡Nuevo récord!' : `¡${prs.list.length} récords nuevos!`}</h2>
-            <div className="stack" style={{ width: '100%', ['--gap' as string]: '8px' }}>
-              {prs.list.map((r) => (
-                <div key={r.name} className="stack" style={{ background: 'var(--bg)', borderRadius: 14, padding: '10px 12px', ['--gap' as string]: '2px' }}>
-                  <span style={{ fontWeight: 600 }}>{r.name}</span>
-                  <span className="small">{fmtSet({ ...r.now, rir: null })} <span className="mute">· antes {fmtSet({ ...r.before, rir: null })}</span></span>
-                </div>
-              ))}
-            </div>
-            <button className="btn block" style={{ height: 52 }} onClick={() => nav('/registro/' + prs.logId, { replace: true })}>Ver mi entreno</button>
-          </div>
-        </div>, document.body)}
+      {prs && <PrBurst list={prs.list} onDone={() => nav('/registro/' + prs.logId, { replace: true })} />}
     </div>
   )
 }
@@ -237,13 +222,3 @@ const toVal = (s: SetRow): SetVal => ({
   weight: s.weight ? Number(s.weight.replace(',', '.')) : null, reps: s.reps ? Number(s.reps) : null, rir: s.rir ? Number(s.rir.replace(',', '.')) : null,
 })
 
-function Confetti() {
-  const colors = ['#3B82F6', '#22C55E', '#FACC15', '#EF4444', '#A855F7']
-  return (
-    <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-      {Array.from({ length: 36 }, (_, i) => (
-        <span key={i} className="confetti" style={{ left: `${(i * 37) % 100}%`, background: colors[i % colors.length], animationDelay: `${(i % 9) * 0.08}s`, animationDuration: `${1.6 + (i % 5) * 0.25}s`, transform: `rotate(${i * 23}deg)` }} />
-      ))}
-    </div>
-  )
-}
