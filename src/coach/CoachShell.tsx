@@ -1,4 +1,4 @@
-import { NavLink, Outlet, Link } from 'react-router-dom'
+import { NavLink, Outlet, Link, useLocation } from 'react-router-dom'
 import { Icon } from '../ui/Icon'
 import { useSession } from '../lib/session'
 import { Avatar } from '../ui/bits'
@@ -6,12 +6,20 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useUnread } from '../lib/notify'
 
+/** Entrenos de los últimos 14 días sin corregir. Se recalcula al cambiar de pantalla y al volver a la app. */
 function usePendingCorrections() {
   const [n, setN] = useState(0)
+  const { pathname } = useLocation()
   useEffect(() => {
-    supabase.from('workout_logs').select('id, corrections(id)').gte('performed_at', new Date(Date.now() - 14 * 864e5).toISOString())
-      .then(({ data }) => setN((data ?? []).filter((l) => !(l.corrections as unknown[]).length).length))
-  }, [])
+    let live = true
+    const load = () => supabase.from('workout_logs').select('id, corrections(id)').gte('performed_at', new Date(Date.now() - 14 * 864e5).toISOString())
+      .then(({ data }) => { if (live) setN((data ?? []).filter((l) => !(l.corrections as unknown[]).length).length) })
+    void load()
+    const onVis = () => { if (document.visibilityState === 'visible') void load() }
+    document.addEventListener('visibilitychange', onVis)
+    const t = setInterval(load, 60_000)
+    return () => { live = false; document.removeEventListener('visibilitychange', onVis); clearInterval(t) }
+  }, [pathname])
   return n
 }
 
