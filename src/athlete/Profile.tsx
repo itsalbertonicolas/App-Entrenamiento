@@ -16,7 +16,7 @@ export default function Profile() {
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied')
   if (!profile) return null
 
-  async function setPref(k: string, v: boolean) {
+  async function setPref(k: string, v: boolean | number) {
     await must(supabase.from('profiles').update({ notif_prefs: { ...profile!.notif_prefs, [k]: v } }).eq('id', profile!.id))
     refresh()
   }
@@ -54,6 +54,13 @@ export default function Profile() {
         {PREFS.map(([k, l]) => (
           <div key={k} className="list-row between"><span>{l}</span><Switch label={l} on={profile.notif_prefs?.[k] !== false} onChange={(v) => setPref(k, v)} /></div>
         ))}
+        {profile.notif_prefs?.entreno !== false && (
+          <div className="list-row between"><span className="small mute">Hora del recordatorio</span>
+            <select className="input" aria-label="Hora del recordatorio" style={{ width: 110, height: 40 }} value={Number(profile.notif_prefs?.hora_entreno ?? 9)} onChange={(e) => setPref('hora_entreno', Number(e.target.value))}>
+              {Array.from({ length: 17 }, (_, i) => i + 6).map((h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+            </select>
+          </div>
+        )}
         {perm !== 'granted' && 'Notification' in window && (
           <div className="list-row between"><span className="small mute">Avisos en el móvil desactivados</span>
             <button className="btn sm" onClick={async () => setPerm(await Notification.requestPermission())}>Activar</button></div>

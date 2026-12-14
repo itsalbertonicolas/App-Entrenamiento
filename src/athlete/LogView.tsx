@@ -7,6 +7,7 @@ import { shrinkVideo } from '../lib/video'
 import { useToast } from '../ui/Toast'
 import { Icon } from '../ui/Icon'
 import { CorrectionView } from '../shared/CorrectionPlayer'
+import { hardColor } from '../lib/training'
 
 type SetLog = { id: string; exercise_id: string; set_number: number; weight: number | null; reps: number | null; rir: number | null; notes: string | null; exercises: { name: string } }
 type Corr = { id: string; exercise_id: string; body: string; created_at: string; seen_at: string | null; video_path: string | null }
@@ -16,7 +17,7 @@ export type TechVideo = { id: string; exercise_id: string | null; path: string; 
 export default function LogView() {
   const { logId } = useParams()
   const nav = useNavigate()
-  const [log, setLog] = useState<{ performed_at: string; athlete_id: string; workouts: { name: string } | null } | null>(null)
+  const [log, setLog] = useState<{ performed_at: string; athlete_id: string; rating: number | null; workouts: { name: string } | null } | null>(null)
   const [videos, setVideos] = useState<TechVideo[]>([])
   const [vEx, setVEx] = useState<string>('')
   const [busy, setBusy] = useState<string | null>(null)
@@ -27,7 +28,7 @@ export default function LogView() {
 
   useEffect(() => {
     (async () => {
-      setLog(await must(supabase.from('workout_logs').select('performed_at, athlete_id, workouts(name)').eq('id', logId!).single()) as never)
+      setLog(await must(supabase.from('workout_logs').select('performed_at, athlete_id, rating, workouts(name)').eq('id', logId!).single()) as never)
       setSets(await must(supabase.from('set_logs').select('*, exercises(name)').eq('log_id', logId!).order('set_number')) as SetLog[])
       const c = await must(supabase.from('corrections').select('*').eq('log_id', logId!)) as Corr[]
       setCorr(c)
@@ -65,6 +66,7 @@ export default function LogView() {
         <button className="mute" style={{ alignSelf: 'flex-start' }} onClick={() => nav(-1)}>Cerrar</button>
         <h1 className="display h1">{log.workouts?.name ?? 'Entrenamiento'}</h1>
         <span className="small mute" style={{ textTransform: 'capitalize' }}>{longDate(log.performed_at)}</span>
+        {log.rating != null && <span className="pill" style={{ alignSelf: 'flex-start', background: `color-mix(in srgb, ${hardColor(log.rating)} 16%, white)`, color: hardColor(log.rating), fontWeight: 700 }}>Dureza {log.rating}/10</span>}
         {[...byEx.entries()].map(([exId, list]) => {
           const c = corr.filter((x) => x.exercise_id === exId)
           return (

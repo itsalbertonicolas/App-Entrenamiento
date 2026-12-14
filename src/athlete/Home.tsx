@@ -6,6 +6,7 @@ import { DAYS, addDays, iso, num } from '../lib/format'
 import { useMetrics, useWeek, weekAdherence, thisWeek } from './data'
 import { LineChart, Ring } from '../ui/bits'
 import { Icon } from '../ui/Icon'
+import { useStreak } from '../lib/training'
 
 type Res = { id: string; title: string; kind: 'pdf' | 'video' | 'file'; url: string | null; path: string | null }
 
@@ -15,6 +16,7 @@ export default function Home() {
   const { items } = useWeek(profile?.id, ws)
   const { metrics } = useMetrics(profile?.id)
   const [res, setRes] = useState<Res[]>([])
+  const streak = useStreak(profile?.id)
 
   useEffect(() => {
     if (!profile) return
@@ -29,6 +31,7 @@ export default function Home() {
   const diffW = weights.length > 1 ? (weights.at(-1)!.weight! - weights[0]!.weight!) : null
   const weekSteps = (metrics ?? []).filter((m) => m.steps != null && m.date >= iso(ws))
   const avgSteps = weekSteps.length ? Math.round(weekSteps.reduce((s, m) => s + m.steps!, 0) / weekSteps.length) : null
+  const todayWorkout = (items ?? []).find((i) => i.kind === 'workout' && !i.done_at && i.date === today)
   const remaining = (items ?? []).filter((i) => i.kind === 'workout' && !i.done_at && i.date >= today)
 
   async function open(r: Res) {
@@ -70,6 +73,28 @@ export default function Home() {
           })}
         </div>
       </section>
+
+      {todayWorkout && (
+        <Link to={`/entreno/${todayWorkout.id}`} className="card row press enter" style={{ textDecoration: 'none', color: '#fff', background: 'linear-gradient(135deg, var(--blue), #1D4ED8)', borderRadius: 22, ['--gap' as string]: '14px' }}>
+          <span className="avatar" style={{ width: 44, height: 44, background: 'rgba(255,255,255,.18)', color: '#fff', flexShrink: 0 }}><Icon name="dumbbell" size={22} /></span>
+          <span className="stack grow" style={{ ['--gap' as string]: '2px' }}>
+            <span className="tiny" style={{ opacity: .85 }}>Hoy te toca</span>
+            <span style={{ fontWeight: 700 }}>{todayWorkout.workouts?.name ?? todayWorkout.title ?? 'Entrenamiento'}</span>
+          </span>
+          <span className="small" style={{ fontWeight: 700 }}>Empezar</span>
+        </Link>
+      )}
+
+      {streak != null && streak > 0 && (
+        <section className="card row enter-2" style={{ borderRadius: 22, ['--gap' as string]: '14px' }}>
+          <span className="avatar streak-flame" style={{ width: 44, height: 44, background: 'linear-gradient(135deg,#FB923C,#EF4444)', color: '#fff', flexShrink: 0 }}><Icon name="flame" size={22} /></span>
+          <span className="stack grow" style={{ ['--gap' as string]: '2px' }}>
+            <span style={{ fontWeight: 700 }}>{streak === 1 ? '1 semana cumpliendo' : `${streak} semanas seguidas`}</span>
+            <span className="small mute">{streak === 1 ? 'Completa la próxima semana para seguir sumando.' : 'Sigue así, no rompas la racha.'}</span>
+          </span>
+          <span className="display" style={{ fontSize: 28, color: '#EF4444' }}>{streak}</span>
+        </section>
+      )}
 
       <section className="grid enter-2" style={{ ['--cols' as string]: 3 }}>
         <Stat label="Entrenos" value={`${(items ?? []).filter((i) => i.kind === 'workout' && i.done_at).length}/${(items ?? []).filter((i) => i.kind === 'workout').length}`} />

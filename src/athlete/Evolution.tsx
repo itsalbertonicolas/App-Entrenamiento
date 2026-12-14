@@ -7,6 +7,7 @@ import { useMetrics } from './data'
 import { useSigned } from '../ui/bits'
 import { useToast } from '../ui/Toast'
 import { Icon } from '../ui/Icon'
+import { fmtSet, useRecords } from '../lib/training'
 
 const SERIES = [
   { k: 'weight', label: 'Peso', unit: 'kg' },
@@ -26,7 +27,7 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
   const [params] = useSearchParams()
   const revision = params.get('revision')
   const toast = useToast()
-  const [tab, setTab] = useState<'peso' | 'fotos' | 'medidas' | 'pasos'>('peso')
+  const [tab, setTab] = useState<'peso' | 'fotos' | 'medidas' | 'pasos' | 'records'>('peso')
 
   const loadPhotos = async () => {
     const { data } = await supabase.from('progress_photos').select('*').eq('athlete_id', athleteId).order('date', { ascending: false })
@@ -62,7 +63,7 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
       {revision && <div className="card small pop" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)' }}>Revisión: registra tu peso, fotos y medidas de hoy.</div>}
 
       <div className="seg evo-tabs" role="tablist">
-        {([['peso', 'Peso'], ['fotos', 'Fotos'], ['medidas', 'Medidas'], ['pasos', 'Pasos']] as const).map(([k, l]) => (
+        {([['peso', 'Peso'], ['fotos', 'Fotos'], ['medidas', 'Medidas'], ['pasos', 'Pasos'], ['records', 'Récords']] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -100,6 +101,8 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
       {tab === 'medidas' && <MetricCard title="Medidas" keys={['waist', 'hip', 'chest', 'arm', 'thigh']} metrics={metrics} canEdit={canEdit} onSave={save} list />}
 
       {tab === 'pasos' && <MetricCard title="Pasos" keys={['steps']} metrics={metrics} canEdit={canEdit} onSave={save} />}
+
+      {tab === 'records' && <Records athleteId={athleteId} />}
       </div>
     </div>
   )
@@ -262,5 +265,28 @@ export default function Evolution() {
       <h1 className="display h1">Evolución</h1>
       <EvolutionView athleteId={profile.id} canEdit />
     </main>
+  )
+}
+
+function Records({ athleteId }: { athleteId: string }) {
+  const recs = useRecords(athleteId)
+  if (!recs) return <div className="card empty small">Cargando…</div>
+  if (!recs.length) return <div className="card empty small">Aquí aparecerán tus mejores marcas en cada ejercicio cuando registres entrenos.</div>
+  const recent = Date.now() - 14 * 864e5
+  return (
+    <section className="card stack" style={{ borderRadius: 24, ['--gap' as string]: '2px', padding: '8px 16px' }}>
+      {recs.map((r) => (
+        <div key={r.exerciseId} className="row" style={{ padding: '12px 0', borderBottom: '1px solid var(--line-2)', ['--gap' as string]: '12px' }}>
+          <span className="avatar" style={{ width: 40, height: 40, borderRadius: 12, background: new Date(r.date).getTime() > recent ? 'linear-gradient(135deg,#FACC15,#F59E0B)' : 'var(--blue-soft)', color: new Date(r.date).getTime() > recent ? '#fff' : 'var(--blue)', flexShrink: 0 }}>
+            <Icon name="trophy" size={19} />
+          </span>
+          <span className="stack grow" style={{ ['--gap' as string]: '2px', minWidth: 0 }}>
+            <span style={{ fontWeight: 600, fontSize: 14 }}>{r.name}</span>
+            <span className="tiny mute">{shortDate(r.date)} · {r.sessions} {r.sessions === 1 ? 'sesión' : 'sesiones'}</span>
+          </span>
+          <span className="display" style={{ fontSize: 16, whiteSpace: 'nowrap' }}>{fmtSet({ ...r.best, rir: null })}</span>
+        </div>
+      ))}
+    </section>
   )
 }

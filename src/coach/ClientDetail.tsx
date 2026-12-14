@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { must, supabase, type CalendarItem, type Profile, type Workout } from '../lib/supabase'
 import { useSession } from '../lib/session'
-import { DAYS, addDays, euros, iso, longDate, shortDate, startOfWeek } from '../lib/format'
-import { Avatar, Loading } from '../ui/bits'
+import { DAYS, addDays, euros, iso, longDate, num, shortDate, startOfWeek } from '../lib/format'
+import { hardColor, useStreak } from '../lib/training'
+import { Avatar, LineChart, Loading } from '../ui/bits'
 import { Icon } from '../ui/Icon'
 import { useToast } from '../ui/Toast'
 import { EvolutionView } from '../athlete/Evolution'
@@ -180,22 +181,41 @@ function AgendaTab({ athleteId }: { athleteId: string }) {
 }
 
 function LogsTab({ athleteId }: { athleteId: string }) {
-  const [logs, setLogs] = useState<{ id: string; performed_at: string; workouts: { name: string } | null; corrections: { id: string }[] }[] | null>(null)
+  const [logs, setLogs] = useState<{ id: string; performed_at: string; rating: number | null; workouts: { name: string } | null; corrections: { id: string }[] }[] | null>(null)
+  const streak = useStreak(athleteId)
   useEffect(() => {
-    supabase.from('workout_logs').select('id, performed_at, workouts(name), corrections(id)').eq('athlete_id', athleteId).order('performed_at', { ascending: false }).limit(50)
+    supabase.from('workout_logs').select('id, performed_at, rating, workouts(name), corrections(id)').eq('athlete_id', athleteId).order('performed_at', { ascending: false }).limit(50)
       .then(({ data }) => setLogs((data ?? []) as never))
   }, [athleteId])
   if (!logs) return <Loading />
   if (!logs.length) return <div className="card empty">Todavía no ha registrado entrenos.</div>
+  const rated = logs.filter((l) => l.rating != null).slice(0, 12).reverse()
+  const avg = rated.length ? rated.slice(-5).reduce((a, l) => a + l.rating!, 0) / Math.min(5, rated.length) : null
   return (
-    <section className="card" style={{ padding: '4px 16px' }}>
-      {logs.map((l) => (
-        <Link key={l.id} to={`/entrenador/correcciones?log=${l.id}`} className="list-row press" style={{ textDecoration: 'none', color: 'inherit' }}>
-          <span className="stack grow" style={{ ['--gap' as string]: '2px' }}><strong style={{ fontSize: 14 }}>{l.workouts?.name ?? 'Entrenamiento'}</strong><span className="small mute" style={{ textTransform: 'capitalize' }}>{longDate(l.performed_at)}</span></span>
-          <span className="pill" style={{ background: l.corrections.length ? 'var(--blue-soft)' : 'var(--line-2)', color: l.corrections.length ? 'var(--blue-deep)' : 'var(--mute)' }}>{l.corrections.length ? 'Corregido' : 'Sin corregir'}</span>
-        </Link>
-      ))}
-    </section>
+    <div className="stack" style={{ ['--gap' as string]: '14px' }}>
+      <div className="auto-grid" style={{ ['--min' as string]: '240px', alignItems: 'stretch' }}>
+        <section className="card row" style={{ ['--gap' as string]: '12px' }}>
+          <span className="avatar" style={{ width: 44, height: 44, background: 'linear-gradient(135deg,#FB923C,#EF4444)', color: '#fff', flexShrink: 0 }}><Icon name="flame" size={22} /></span>
+          <span className="stack" style={{ ['--gap' as string]: '2px' }}>
+            <span className="tiny mute">Racha</span>
+            <span style={{ fontWeight: 700 }}>{streak == null ? '…' : streak === 1 ? '1 semana cumpliendo' : `${streak} semanas seguidas`}</span>
+          </span>
+        </section>
+        <section className="card stack" style={{ ['--gap' as string]: '6px' }}>
+          <div className="row between"><span className="tiny mute">Dureza percibida (1 a 10)</span>{avg != null && <span className="pill" style={{ background: `color-mix(in srgb, ${hardColor(Math.round(avg))} 16%, white)`, color: hardColor(Math.round(avg)), fontWeight: 700 }}>Media {num(avg)}</span>}</div>
+          {rated.length >= 2 ? <LineChart values={rated.map((l) => l.rating!)} height={60} /> : <span className="small mute">Aparecerá cuando valore al menos 2 entrenos.</span>}
+        </section>
+      </div>
+      <section className="card" style={{ padding: '4px 16px' }}>
+        {logs.map((l) => (
+          <Link key={l.id} to={`/entrenador/correcciones?log=${l.id}`} className="list-row press" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <span className="stack grow" style={{ ['--gap' as string]: '2px' }}><strong style={{ fontSize: 14 }}>{l.workouts?.name ?? 'Entrenamiento'}</strong><span className="small mute" style={{ textTransform: 'capitalize' }}>{longDate(l.performed_at)}</span></span>
+            {l.rating != null && <span className="pill" style={{ background: `color-mix(in srgb, ${hardColor(l.rating)} 16%, white)`, color: hardColor(l.rating), fontWeight: 700 }}>{l.rating}/10</span>}
+            <span className="pill" style={{ background: l.corrections.length ? 'var(--blue-soft)' : 'var(--line-2)', color: l.corrections.length ? 'var(--blue-deep)' : 'var(--mute)' }}>{l.corrections.length ? 'Corregido' : 'Sin corregir'}</span>
+          </Link>
+        ))}
+      </section>
+    </div>
   )
 }
 

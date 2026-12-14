@@ -25,6 +25,9 @@ const P: Record<string, string> = {
   bell: 'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   user: 'M20 21a8 8 0 00-16 0M12 12a4 4 0 100-8 4 4 0 000 8z',
+  flame: 'M12 22c4 0 7-2.7 7-6.8 0-3.6-2.4-6-4.2-8.2-.4 2-1.4 3.2-2.8 3.7.3-3.2-1-6.3-3.8-8.7.2 3.4-1.5 5.6-3 7.5C3.9 11.2 5 13 5 15.2 5 19.3 8 22 12 22z',
+  trophy: 'M8 4h8v6a4 4 0 01-8 0zM8 6H4v1a4 4 0 004 4M16 6h4v1a4 4 0 01-4 4M12 14v4M8 21h8M9 18h6',
+  history: 'M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5M12 7v5l3 2',
 }
 export function Icon({ name, size = 22, stroke = 2, fill = false }: { name: keyof typeof P | string; size?: number; stroke?: number; fill?: boolean }) {
   return (
