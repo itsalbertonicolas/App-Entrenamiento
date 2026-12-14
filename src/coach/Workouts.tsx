@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { must, supabase, type Exercise, type Workout } from '../lib/supabase'
 import { useSession } from '../lib/session'
 import { useList } from './data'
@@ -13,8 +13,13 @@ type Line = { exercise_id: string; sets: number; reps: string; rir: string; rest
 export default function Workouts() {
   const { rows, reload } = useList<Workout>('workouts', '*', 'name')
   const [editing, setEditing] = useState<Workout | 'new' | null>(null)
+  // Abierto desde la planificación de un cliente (?editar=<id>): al terminar, vuelve allí
+  const [params] = useSearchParams()
+  const nav = useNavigate()
+  const fromLink = params.get('editar')
+  useEffect(() => { if (fromLink && rows) { const w = rows.find((x) => x.id === fromLink); if (w) setEditing(w) } }, [fromLink, rows])
   if (!rows) return <Loading />
-  if (editing) return <Editor w={editing === 'new' ? null : editing} onDone={() => { setEditing(null); reload() }} />
+  if (editing) return <Editor w={editing === 'new' ? null : editing} onDone={() => { setEditing(null); reload(); if (fromLink) nav(-1) }} />
   return (
     <div className="stack enter" style={{ ['--gap' as string]: '18px' }}>
       <div className="row between"><h1 className="display h1">Entrenamientos</h1><button className="btn" onClick={() => setEditing('new')}><Icon name="plus" size={18} /> Nuevo</button></div>
