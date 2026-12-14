@@ -19,7 +19,7 @@ export type Profile = {
   created_at: string
   ended_at: string | null
 }
-export type Exercise = { id: string; name: string; video_url: string | null; muscle_group: string | null; equipment: string | null; instructions: string | null }
+export type Exercise = { id: string; name: string; video_url: string | null; muscle_group: string | null; equipment: string | null; instructions: string | null; pr_reps?: boolean }
 export type Workout = { id: string; name: string; notes: string | null }
 export type WorkoutExercise = { id: string; workout_id: string; exercise_id: string; position: number; sets: number; reps: string | null; rir: string | null; rest_seconds: number | null; notes: string | null; exercises?: Exercise }
 export type CalendarItem = { id: string; athlete_id: string; date: string; kind: 'workout' | 'checkin' | 'task' | 'rest' | 'form' | 'video' | 'document' | 'message' | 'cardio'; resource_id?: string | null; resources?: { title: string; kind: string; url: string | null; path: string | null } | null; workout_id: string | null; title: string | null; done_at: string | null; details?: string | null; response?: Record<string, string> | null; workouts?: Workout | null }

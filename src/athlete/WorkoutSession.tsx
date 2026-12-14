@@ -81,7 +81,11 @@ export default function WorkoutSession() {
       const list = exs!.flatMap((e) => {
         const now = bestSet((rows[e.id] ?? []).map(toVal))
         const before = bestSet((history.get(e.exercise_id) ?? []).flatMap((x) => x.sets))
-        return now && before && now.weight != null && better(now, before) ? [{ name: e.exercises?.name ?? 'Ejercicio', now, before }] : []
+        if (!now || !before) return []
+        // Récord: siempre si sube el peso; si el entrenador lo marca, también al subir repeticiones
+        const morePeso = now.weight != null && now.weight > (before.weight ?? 0)
+        const isPr = morePeso || (!!e.exercises?.pr_reps && better(now, before))
+        return isPr ? [{ name: e.exercises?.name ?? 'Ejercicio', now, before }] : []
       })
       setRateOpen(false)
       if (list.length) { setPrs({ logId: log.id, list }); return }

@@ -7,7 +7,7 @@ import { Icon } from '../ui/Icon'
 import { Loading } from '../ui/bits'
 import { useToast } from '../ui/Toast'
 
-const EMPTY = { name: '', video_url: '', muscle_group: '', equipment: '', instructions: '' }
+const EMPTY = { name: '', video_url: '', muscle_group: '', equipment: '', instructions: '', pr_reps: false }
 
 /** Biblioteca de ejercicios: empieza vacía, los añade el entrenador. */
 export default function Exercises() {
@@ -21,7 +21,7 @@ export default function Exercises() {
   async function save() {
     if (!f.name.trim()) return toast('Ponle nombre al ejercicio')
     if (f.video_url && !youtubeId(f.video_url)) return toast('El enlace de YouTube no parece válido')
-    const row = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null]))
+    const row = { ...Object.fromEntries(Object.entries(f).filter(([k]) => k !== 'pr_reps').map(([k, v]) => [k, String(v).trim() || null])), pr_reps: f.pr_reps }
     if (editId) await must(supabase.from('exercises').update(row).eq('id', editId))
     else await must(supabase.from('exercises').insert({ ...row, coach_id: profile!.id }))
     toast(editId ? 'Ejercicio actualizado' : 'Ejercicio añadido'); setF(EMPTY); setEditId(null); reload()
@@ -34,7 +34,7 @@ export default function Exercises() {
 
   if (!rows) return <Loading />
   const list = rows.filter((r) => (r.name + ' ' + (r.muscle_group ?? '')).toLowerCase().includes(q.toLowerCase()))
-  const fld = (k: keyof typeof EMPTY, l: string, ph = '') => (
+  const fld = (k: Exclude<keyof typeof EMPTY, 'pr_reps'>, l: string, ph = '') => (
     <div className="field"><label htmlFor={'ex-' + k}>{l}</label>
       {k === 'instructions'
         ? <textarea id={'ex-' + k} className="input" rows={3} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
@@ -51,6 +51,13 @@ export default function Exercises() {
           {fld('name', 'Nombre')}{fld('video_url', 'Enlace de YouTube (privado u oculto)', 'https://youtu.be/…')}
           <div className="grid">{fld('muscle_group', 'Grupo muscular')}{fld('equipment', 'Material')}</div>
           {fld('instructions', 'Instrucciones')}
+          <label className="row" style={{ ['--gap' as string]: '12px', alignItems: 'flex-start', cursor: 'pointer', background: 'var(--bg)', borderRadius: 14, padding: '12px 14px' }}>
+            <input type="checkbox" checked={f.pr_reps} onChange={(e) => setF({ ...f, pr_reps: e.target.checked })} style={{ width: 20, height: 20, marginTop: 2, accentColor: 'var(--blue)', flexShrink: 0 }} />
+            <span className="stack" style={{ ['--gap' as string]: '2px' }}>
+              <span style={{ fontWeight: 600, fontSize: 14 }}>Récord también al subir repeticiones</span>
+              <span className="small mute">Para ejercicios donde no es normal subir peso a menudo, como dominadas, sentadilla o flexiones. En el resto, el récord solo salta al subir el peso.</span>
+            </span>
+          </label>
           <div className="row">{editId && <button className="btn ghost" onClick={() => { setEditId(null); setF(EMPTY) }}>Cancelar</button>}<button className="btn grow" onClick={save}>{editId ? 'Guardar cambios' : 'Añadir a la biblioteca'}</button></div>
         </section>
         <section className="stack" style={{ flex: '2 1 380px', minWidth: 0, ['--gap' as string]: '10px' }}>
@@ -64,9 +71,9 @@ export default function Exercises() {
                   : <span className="avatar" style={{ width: 54, height: 54, borderRadius: 12, background: 'var(--line-2)', color: 'var(--mute-2)' }}><Icon name="play" fill size={18} /></span>}
                 <span className="stack grow" style={{ ['--gap' as string]: '2px' }}>
                   <strong style={{ fontSize: 14 }}>{x.name}</strong>
-                  <span className="small mute">{[x.muscle_group, x.equipment].filter(Boolean).join(' · ') || 'Sin grupo'}</span>
+                  <span className="small mute">{[x.muscle_group, x.equipment].filter(Boolean).join(' · ') || 'Sin grupo'}{x.pr_reps ? ' · Récord por reps' : ''}</span>
                 </span>
-                <button className="btn sm ghost" onClick={() => { setEditId(x.id); setF({ name: x.name, video_url: x.video_url ?? '', muscle_group: x.muscle_group ?? '', equipment: x.equipment ?? '', instructions: x.instructions ?? '' }); document.querySelector('.shell-scroll')?.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={`Editar ${x.name}`}><Icon name="edit" size={16} /></button>
+                <button className="btn sm ghost" onClick={() => { setEditId(x.id); setF({ name: x.name, video_url: x.video_url ?? '', muscle_group: x.muscle_group ?? '', equipment: x.equipment ?? '', instructions: x.instructions ?? '', pr_reps: !!x.pr_reps }); document.querySelector('.shell-scroll')?.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={`Editar ${x.name}`}><Icon name="edit" size={16} /></button>
                 <button className="btn sm ghost" onClick={() => remove(x.id)} aria-label={`Borrar ${x.name}`}><Icon name="trash" size={16} /></button>
               </div>
             )
