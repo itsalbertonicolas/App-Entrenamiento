@@ -300,3 +300,22 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .mag > .mag-gainrow { animation: magStamp .5s 2.55s cubic-bezier(.2,1.8,.4,1) both }
 @keyframes magStamp { from { transform: scale(2) rotate(10deg); opacity: 0 } to { transform: none; opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .prb *, .prb { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important } }
+/* Muchos récords: todo más compacto para que quepa */
+.mag.compact { gap: 4px }
+.mag.compact .mag-t1 { font-size: 34px }
+.mag.compact .mag-t2 { font-size: 62px; margin-top: 12px }
+.mag.compact .mag-t3 { font-size: 20px }
+.mag.compact .mag-star { width: 92px; height: 92px; padding-top: 24px }
+.mag.compact .mag-star b { font-size: 36px }
+.mag.compact .mag-tape { font-size: 11px }
+.mag.compact .mag-hand { font-size: 22px; margin: 0 0 4px }
+.mag.compact .mag-li { padding: 5px 0 }
+.mag.compact .mag-li .mag-ex { font-size: 11px }
+.mag.compact .mag-li-now { font-size: 17px }
+.mag.compact .mag-chip { font-size: 14px; padding: 2px 7px }
+.mag.compact .mag-t2 { margin-top: 16px }
+.mag.compact .mag-li { padding: 6px 0 }
+.mag.compact .mag-li-txt { flex: 1; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px }
+.mag.compact .mag-li .mag-ex { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
+.mag.compact .mag-li-now { flex-shrink: 0 }
+.mag.compact .mag-gainrow { margin: 0 }

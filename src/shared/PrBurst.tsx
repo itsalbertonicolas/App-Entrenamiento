@@ -50,7 +50,7 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
         ))}
       </div>
 
-      <div className="mag">
+      <div className={"mag" + (list.length >= 4 ? " compact" : "")}>
         <span className="mag-date">{today}</span>
         <span className="mag-blob b1" /><span className="mag-blob b2" /><span className="mag-blob b3" />
         <h2 className="mag-title">
