@@ -25,6 +25,7 @@ export const BURST_AT = 2000
 export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: string; onDone: () => void }) {
   const main = list[0]!
   const g = gain(main)
+  const many = list.length > 1
   const first = (athlete ?? '').trim().split(/\s+/)[0] ?? ''
   const today = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '')
   const sparks = useMemo(() => Array.from({ length: 70 }, (_, i) => {
@@ -53,26 +54,42 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
         <span className="mag-date">{today}</span>
         <span className="mag-blob b1" /><span className="mag-blob b2" /><span className="mag-blob b3" />
         <h2 className="mag-title">
-          <span className="mag-t1">Nuevo</span>
-          <span className="mag-t2">Récord</span>
-          <span className="mag-t3">Personal</span>
+          <span className="mag-t1">{many ? `${list.length} nuevos` : 'Nuevo'}</span>
+          <span className="mag-t2">{many ? 'Récords' : 'Récord'}</span>
+          <span className="mag-t3">{many ? 'Personales' : 'Personal'}</span>
         </h2>
 
-        <div className="mag-gainrow">
-          <span className="mag-star"><b>{g.big}</b><small>{g.unit}</small></span>
-          <span className="mag-tape">más que tu<br />mejor marca</span>
-        </div>
+        {many ? (
+          <div className="mag-gainrow">
+            <span className="mag-star"><b>×{list.length}</b></span>
+            <span className="mag-tape">récords en un<br />solo entreno</span>
+          </div>
+        ) : (
+          <div className="mag-gainrow">
+            <span className="mag-star"><b>{g.big}</b><small>{g.unit}</small></span>
+            <span className="mag-tape">más que tu<br />mejor marca</span>
+          </div>
+        )}
 
-        {first ? <p className="mag-hand"><span>{phrase(first, main.name)}</span></p> : <p className="mag-hand"><span>¡Sigues mejorando!</span></p>}
+        <p className="mag-hand"><span>{first ? `¡Sigue así, ${first}!` : '¡Sigue así!'}</span></p>
 
-        <div className="mag-box">
-          <span className="mag-now">{fmtSet({ ...main.now, rir: null })}</span>
-          <span className="mag-ex">{main.name}</span>
-          <span className="mag-before">Antes: {fmtSet({ ...main.before, rir: null })}</span>
-        </div>
-        {list.length > 1 && (
-          <div className="mag-more">
-            {list.slice(1).map((r) => <span key={r.name}><b>{r.name}</b> · {fmtSet({ ...r.now, rir: null })}</span>)}
+        {many ? (
+          <div className="mag-box mag-list">
+            {list.map((r) => {
+              const x = gain(r)
+              return (
+                <div key={r.name} className="mag-li">
+                  <span className="mag-li-txt"><span className="mag-ex">{r.name}</span><span className="mag-li-now">{fmtSet({ ...r.now, rir: null })}</span></span>
+                  <span className="mag-chip">{x.big} {x.unit}</span>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="mag-box">
+            <span className="mag-now">{fmtSet({ ...main.now, rir: null })}</span>
+            <span className="mag-ex">{main.name}</span>
+            <span className="mag-before">Antes: {fmtSet({ ...main.before, rir: null })}</span>
           </div>
         )}
         <button className="mag-btn press" onClick={onDone}>Ver mi entreno</button>
@@ -80,14 +97,3 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
     </div>, document.body)
 }
 
-const PHRASES = [
-  (n: string) => `¡${n}, lo has vuelto a conseguir!`,
-  (n: string) => `${n}, sigues mejorando. ¡A por más!`,
-  (n: string) => `¡Imparable, ${n}!`,
-  (n: string) => `${n}, el esfuerzo da frutos.`,
-  (n: string) => `¡Eres más fuerte que ayer, ${n}!`,
-]
-function phrase(name: string, seed: string) {
-  const i = [...(name + seed + new Date().getDate())].reduce((a, c) => a + c.charCodeAt(0), 0) % PHRASES.length
-  return PHRASES[i]!(name)
-}
