@@ -29,7 +29,10 @@ export default function Login({ title = 'Entra en tu cuenta', inviteToken }: { t
   return (
     <div className="phone page stack" style={{ ['--gap' as string]: '20px', paddingTop: 64 }}>
       <div className="stack enter" style={{ ['--gap' as string]: '8px' }}>
-        <span className="avatar" style={{ width: 52, height: 52, borderRadius: 16, background: 'var(--blue)', fontSize: 22 }}>E</span>
+        <div className="row" style={{ ['--gap' as string]: '12px' }}>
+          <img src="/icon-192.png" alt="" width={52} height={52} style={{ borderRadius: 16, display: 'block' }} />
+          <span className="stack" style={{ ['--gap' as string]: '0px' }}><strong style={{ fontSize: 17, letterSpacing: '.04em' }}>DORYOKU</strong><span className="small mute">努力 · esfuerzo constante</span></span>
+        </div>
         <h1 className="display" style={{ fontSize: 32 }}>{title}</h1>
         {inviteToken && <p className="mute" style={{ margin: 0 }}>Tu entrenador te ha invitado. Crea tu cuenta para empezar.</p>}
       </div>
