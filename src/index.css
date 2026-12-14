@@ -239,38 +239,63 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .prog-pill { flex-shrink: 0; font-size: 13px; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: var(--line-2); color: var(--mute) }
 .prog-pill.up { background: #DCFCE7; color: #15803D }
 
-/* Celebración de récord */
-.prb { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
-  background: radial-gradient(circle at 50% 40%, rgba(30,41,82,.72), rgba(3,6,18,.92)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade .35s ease both; overflow: hidden; color: #fff }
-.prb-stage { position: relative; width: 100%; max-width: 360px; height: 220px; display: grid; place-items: center; flex-shrink: 0; animation: prbRise .6s .95s cubic-bezier(.3,.8,.3,1) both }
-@keyframes prbRise { from { transform: translateY(18vh) } to { transform: none } }
-.prb-stage > * { position: absolute; left: 50%; top: 50% }
-.prb-flash { width: 40px; height: 40px; margin: -20px; border-radius: 50%; background: radial-gradient(#fff, rgba(253,224,71,.9) 40%, transparent 70%); animation: prbFlash .7s .12s ease-out both }
-@keyframes prbFlash { 0% { transform: scale(0); opacity: 1 } 60% { opacity: .9 } 100% { transform: scale(14); opacity: 0 } }
-.prb-ring { width: 120px; height: 120px; margin: -60px; border-radius: 50%; border: 3px solid rgba(250,204,21,.9); animation: prbRing .9s .18s ease-out both }
-.prb-ring.r2 { border-color: rgba(96,165,250,.8); animation-delay: .3s }
-.prb-ring.r3 { border-color: rgba(255,255,255,.6); animation-delay: .42s }
-@keyframes prbRing { from { transform: scale(.2); opacity: 1 } to { transform: scale(3.4); opacity: 0; border-width: 1px } }
-.prb-rays { width: 300px; height: 300px; margin: -150px; border-radius: 50%; opacity: 0;
-  background: repeating-conic-gradient(rgba(250,204,21,.22) 0 8deg, transparent 8deg 24deg); -webkit-mask: radial-gradient(closest-side, #000 30%, transparent); mask: radial-gradient(closest-side, #000 30%, transparent);
-  animation: prbRaysIn .6s .35s ease both, prbSpin 14s linear infinite }
-@keyframes prbRaysIn { to { opacity: 1 } }
-@keyframes prbSpin { to { rotate: 360deg } }
-.prb-p { margin: -4px; opacity: 0; animation: prbP 1.2s cubic-bezier(.15,.7,.3,1) both }
-@keyframes prbP { 0% { opacity: 1; transform: translate(0,0) scale(.4) } 70% { opacity: 1 } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1) rotate(200deg) } }
-.prb-trophy { width: 112px; height: 112px; margin: -56px; border-radius: 50%; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(135deg, #FDE047, #F59E0B 60%, #D97706); box-shadow: 0 0 0 8px rgba(250,204,21,.18), 0 0 60px 10px rgba(250,204,21,.45); animation: prbPop .7s .15s cubic-bezier(.2,1.7,.4,1) both }
-@keyframes prbPop { from { transform: scale(0) rotate(-25deg) } to { transform: none } }
-.prb-body { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 18px; margin-top: 6px }
-.prb-title { font-size: 34px; font-weight: 800; letter-spacing: -.02em; text-align: center; background: linear-gradient(180deg, #FFF 30%, #FDE68A); -webkit-background-clip: text; background-clip: text; color: transparent; animation: pop .5s 1s var(--ease) both }
-.prb-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px; border-radius: 20px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); animation: pop .5s var(--ease) both }
-.prb-ex { font-weight: 600; font-size: 15px; opacity: .9 }
-.prb-now { font-size: 26px; font-weight: 800; color: #FDE047 }
-.prb-before { font-size: 13px; opacity: .65 }
-.prb-btn { width: 100%; height: 54px; border-radius: 18px; background: #fff; color: var(--ink); font-weight: 700; font-size: 16px; animation: pop .5s 1.3s var(--ease) both }
-@media (prefers-reduced-motion: reduce) { .prb *, .prb { animation-duration: .01s !important; animation-delay: 0s !important } }
-.prb-word { transform: translate(-50%, -50%); white-space: nowrap; text-align: center; font-size: 58px; line-height: .95; font-weight: 900; letter-spacing: -.03em; text-transform: uppercase;
-  background: linear-gradient(180deg, #FFFFFF 20%, #FDE047 75%, #F59E0B); -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 0 22px rgba(250,204,21,.55)); animation: prbWord .75s .12s cubic-bezier(.2,1.6,.4,1) both }
-@keyframes prbWord { 0% { transform: translate(-50%, -50%) scale(0); opacity: 0 } 60% { opacity: 1 } 100% { transform: translate(-50%, -50%) scale(1) } }
-.prb-word small { display: block; font-size: .62em; letter-spacing: .02em; margin-top: 4px }
+/* Celebración de récord: carga, explosión y portada */
+.prb { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: safe center; padding: 16px 18px calc(16px + env(safe-area-inset-bottom)); overflow: hidden auto;
+  background: radial-gradient(circle at 50% 45%, rgba(20,28,60,.82), rgba(2,4,12,.95)); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: fade .4s ease both }
+.prb-fx { position: fixed; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 2 }
+.prb-fx > * { position: absolute; left: 0; top: 0 }
+/* 1. Carga (0–2 s) */
+.prb-core { width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: radial-gradient(#fff 20%, #FDE047 45%, rgba(245,158,11,.6) 65%, transparent 72%);
+  animation: prbCharge 2s cubic-bezier(.5,0,.9,.6) both, prbShake .09s linear 1.2s 9 }
+@keyframes prbCharge { 0% { transform: scale(.15); opacity: 0; filter: drop-shadow(0 0 4px #FDE047) } 15% { opacity: 1 } 55% { transform: scale(1.2) } 65% { transform: scale(1) } 96% { transform: scale(4.2); opacity: 1; filter: drop-shadow(0 0 40px #FDE047) } 100% { transform: scale(4.6); opacity: 0 } }
+@keyframes prbShake { 0%,100% { translate: 0 0 } 25% { translate: 2px -1px } 75% { translate: -2px 1px } }
+.prb-in { width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #FDE68A; box-shadow: 0 0 8px #FDE047; opacity: 0; animation: prbIn .55s ease-in both }
+@keyframes prbIn { from { transform: translate(var(--x), var(--y)); opacity: 0 } 30% { opacity: 1 } to { transform: none; opacity: 0 } }
+/* 2. Explosión (2 s) */
+.prb-flash { width: 40px; height: 40px; margin: -20px; border-radius: 50%; background: radial-gradient(#fff, rgba(253,224,71,.9) 40%, transparent 70%); opacity: 0; animation: prbFlash .8s 2s ease-out both }
+@keyframes prbFlash { 0% { transform: scale(1); opacity: 1 } 100% { transform: scale(30); opacity: 0 } }
+.prb-ring { width: 120px; height: 120px; margin: -60px; border-radius: 50%; border: 3px solid rgba(250,204,21,.9); opacity: 0; animation: prbRing .9s 2s ease-out both }
+.prb-ring.r2 { border-color: rgba(96,165,250,.8); animation-delay: 2.1s }
+.prb-ring.r3 { border-color: rgba(255,255,255,.6); animation-delay: 2.2s }
+@keyframes prbRing { from { transform: scale(.2); opacity: 1 } to { transform: scale(4); opacity: 0; border-width: 1px } }
+.prb-p { margin: -4px; opacity: 0; animation: prbP 1.3s cubic-bezier(.12,.7,.3,1) both }
+@keyframes prbP { 0% { opacity: 1; transform: translate(0,0) scale(.4) } 70% { opacity: 1 } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1) rotate(220deg) } }
+/* 3. Portada de revista */
+.mag { position: relative; width: 100%; max-width: 360px; flex-shrink: 0; padding: 18px 20px 20px; border-radius: 6px; color: #F8FAFC; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  background:
+    linear-gradient(90deg, transparent 49.6%, rgba(255,255,255,.05) 50%, rgba(0,0,0,.18) 50.4%, transparent 51%),
+    linear-gradient(0deg, transparent 49.6%, rgba(255,255,255,.04) 50%, rgba(0,0,0,.15) 50.4%, transparent 51%),
+    radial-gradient(rgba(255,255,255,.05) 1px, transparent 1.4px) 0 0 / 5px 5px,
+    radial-gradient(120% 80% at 50% 0%, #1E3A8A, #172554 55%, #0B1330);
+  box-shadow: 0 30px 80px -20px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.06) inset;
+  animation: magIn .75s 2.05s cubic-bezier(.2,1.25,.35,1) both }
+@keyframes magIn { 0% { transform: scale(.1) rotate(-14deg); opacity: 0 } 60% { opacity: 1 } 100% { transform: rotate(-1.5deg); opacity: 1 } }
+.mag > * { animation: fade .4s both; animation-delay: 2.45s }
+.mag-top { width: 100%; display: flex; justify-content: space-between; align-items: baseline; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; opacity: .75; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.18) }
+.mag-brand { font-weight: 900; font-size: 13px; letter-spacing: .2em; opacity: 1 }
+.mag-brand span { color: #FACC15; letter-spacing: 0; margin-left: 2px }
+.mag-title { display: flex; flex-direction: column; line-height: .86; margin-top: 12px; text-transform: uppercase; letter-spacing: -.035em }
+.mag-title span { font-size: 46px; font-weight: 900; color: #F8FAFC }
+.mag-title b { font-size: 60px; font-weight: 900; color: #FACC15; text-shadow: 0 3px 0 #B45309 }
+.mag-sub { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 19px; font-weight: 800; letter-spacing: .28em; text-transform: uppercase }
+.mag-rule { display: flex; align-items: center; gap: 8px; color: #FACC15; width: 60%; font-size: 13px }
+.mag-rule i { flex: 1; height: 1.5px; background: #FACC15 }
+.mag-stamp { position: relative; width: 142px; height: 142px; margin: 12px 0 4px; border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 2px;
+  background: #F8FAFC; color: #0B1330; box-shadow: 0 0 0 6px #0B1330, 0 0 0 9px #FACC15, 0 18px 30px -10px rgba(0,0,0,.6); transform: rotate(-6deg) }
+.mag > .mag-stamp { animation: magStamp .5s 2.55s cubic-bezier(.2,1.8,.4,1) both }
+@keyframes magStamp { from { transform: scale(2) rotate(10deg); opacity: 0 } to { transform: rotate(-6deg); opacity: 1 } }
+.mag-dots { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(rgba(11,19,48,.16) 1.2px, transparent 1.6px) 0 0 / 7px 7px; -webkit-mask: radial-gradient(closest-side, transparent 55%, #000); mask: radial-gradient(closest-side, transparent 55%, #000) }
+.mag-gain { position: relative; display: flex; align-items: baseline; gap: 3px; line-height: 1 }
+.mag-gain b { font-size: 46px; font-weight: 900; letter-spacing: -.04em }
+.mag-gain small { font-size: 20px; font-weight: 800 }
+.mag-stamp-txt { position: relative; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #B45309; line-height: 1.2 }
+.mag-line { font-size: 15px; font-style: italic; opacity: .85; margin: 6px 0 4px }
+.mag-box { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; border: 1.5px solid rgba(255,255,255,.5); border-radius: 12px; padding: 12px 10px 10px; margin-top: 4px }
+.mag-now { font-size: 27px; font-weight: 900; color: #FACC15 }
+.mag-ex { font-size: 16px; font-style: italic; opacity: .9; text-transform: lowercase }
+.mag-box i { width: 80%; height: 1px; background: rgba(255,255,255,.25); margin: 6px 0 2px }
+.mag-before { font-size: 13px; opacity: .7 }
+.mag-more { display: flex; flex-direction: column; gap: 3px; font-size: 13px; opacity: .85; margin-top: 6px }
+.mag-btn { width: 100%; height: 50px; margin-top: 12px; border-radius: 14px; background: #FACC15; color: #0B1330; font-weight: 800; font-size: 16px }
+.mag > .mag-btn { animation-delay: 2.8s }
+@media (prefers-reduced-motion: reduce) { .prb *, .prb { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important } }

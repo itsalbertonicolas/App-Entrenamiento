@@ -4,35 +4,91 @@ import { fmtSet, type SetVal } from '../lib/training'
 
 type Rec = { name: string; now: SetVal; before: SetVal }
 
-/** Celebración de récord: oscurece la pantalla y explota desde el centro. */
-export function PrBurst({ list, onDone }: { list: Rec[]; onDone: () => void }) {
-  const parts = useMemo(() => Array.from({ length: 64 }, (_, i) => {
-    const a = (i / 64) * Math.PI * 2 + (i % 3) * 0.13
-    const d = 150 + ((i * 53) % 190)
-    return { x: Math.cos(a) * d, y: Math.sin(a) * d, s: 5 + (i % 4) * 3, c: ['#FACC15', '#F59E0B', '#60A5FA', '#FFFFFF', '#FDE68A'][i % 5], dl: (i % 6) * 0.02, r: i % 3 === 0 }
+const fmtNum = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',')
+/** Lo que ha mejorado, en corto: "+5 kg" o "+2 reps". */
+function gain(r: Rec) {
+  const dw = (r.now.weight ?? 0) - (r.before.weight ?? 0)
+  if (dw > 0) return { big: `+${fmtNum(dw)}`, unit: 'kg' }
+  const dr = (r.now.reps ?? 0) - (r.before.reps ?? 0)
+  return { big: `+${Math.max(dr, 1)}`, unit: dr === 1 ? 'rep' : 'reps' }
+}
+
+/** Momento de la explosión (ms). Aquí sonará el sonido. */
+export const BURST_AT = 2000
+
+/**
+ * Celebración de récord: la pantalla se oscurece, un destello carga en el centro
+ * unos 2 segundos, explota y sale una portada de revista con el récord.
+ */
+export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: string; onDone: () => void }) {
+  const main = list[0]!
+  const g = gain(main)
+  const first = (athlete ?? '').trim().split(/\s+/)[0] ?? ''
+  const today = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '')
+  const sparks = useMemo(() => Array.from({ length: 70 }, (_, i) => {
+    const a = (i / 70) * Math.PI * 2 + (i % 3) * 0.11
+    const d = 170 + ((i * 53) % 220)
+    return { x: Math.cos(a) * d, y: Math.sin(a) * d, s: 4 + (i % 4) * 3, c: ['#FACC15', '#F59E0B', '#60A5FA', '#FFFFFF', '#FDE68A'][i % 5], dl: (i % 7) * 0.015, r: i % 3 === 0 }
   }), [])
+  const inward = useMemo(() => Array.from({ length: 18 }, (_, i) => {
+    const a = (i / 18) * Math.PI * 2
+    return { x: Math.cos(a) * 150, y: Math.sin(a) * 150, dl: (i % 6) * 0.28 }
+  }), [])
+
   return createPortal(
-    <div className="prb" role="dialog" aria-label="Nuevo récord">
-      <div className="prb-stage" aria-hidden="true">
+    <div className="prb" role="dialog" aria-label="Nuevo récord personal">
+      <div className="prb-fx" aria-hidden="true">
+        {inward.map((p, i) => <span key={i} className="prb-in" style={{ ['--x' as string]: `${p.x}px`, ['--y' as string]: `${p.y}px`, animationDelay: `${p.dl}s` }} />)}
+        <span className="prb-core" />
         <span className="prb-flash" />
         <span className="prb-ring" /><span className="prb-ring r2" /><span className="prb-ring r3" />
-        <span className="prb-rays" />
-        {parts.map((p, i) => (
-          <span key={i} className="prb-p" style={{ ['--x' as string]: `${p.x}px`, ['--y' as string]: `${p.y}px`, width: p.s, height: p.r ? p.s * 2 : p.s, borderRadius: p.r ? 2 : '50%', background: p.c, animationDelay: `${0.18 + p.dl}s` }} />
+        {sparks.map((p, i) => (
+          <span key={i} className="prb-p" style={{ ['--x' as string]: `${p.x}px`, ['--y' as string]: `${p.y}px`, width: p.s, height: p.r ? p.s * 2 : p.s, borderRadius: p.r ? 2 : '50%', background: p.c, animationDelay: `${BURST_AT / 1000 + p.dl}s` }} />
         ))}
-        <span className="prb-word">Nuevo<br />récord<br /><small>personal</small></span>
       </div>
-      <div className="prb-body">
-        <div className="stack" style={{ width: '100%', ['--gap' as string]: '10px' }}>
-          {list.map((r, i) => (
-            <div key={r.name} className="prb-card" style={{ animationDelay: `${1.05 + i * 0.12}s` }}>
-              <span className="prb-ex">{r.name}</span>
-              <span className="prb-now num">{fmtSet({ ...r.now, rir: null })}</span>
-              <span className="prb-before">Antes: {fmtSet({ ...r.before, rir: null })}</span>
-            </div>
-          ))}
+
+      <div className="mag">
+        <div className="mag-top">
+          <span className="mag-brand">DORYOKU <span>努力</span></span>
+          <span>Edición récord · {today}</span>
         </div>
-        <button className="prb-btn press" onClick={onDone}>Ver mi entreno</button>
+        <h2 className="mag-title"><span>Nuevo</span><b>Récord</b></h2>
+        <div className="mag-sub">
+          <Laurel /> <span>Personal</span> <Laurel flip />
+        </div>
+        <div className="mag-rule"><i /><span>✦</span><i /></div>
+
+        <div className="mag-stamp">
+          <span className="mag-dots" />
+          <span className="mag-gain"><b className="num">{g.big}</b><small>{g.unit}</small></span>
+          <span className="mag-stamp-txt">Más que tu<br />mejor marca</span>
+        </div>
+
+        {first && <p className="mag-line">«{first} lo ha vuelto a hacer»</p>}
+
+        <div className="mag-box">
+          <span className="mag-now num">{fmtSet({ ...main.now, rir: null })}</span>
+          <span className="mag-ex">{main.name}</span>
+          <i />
+          <span className="mag-before">Antes: {fmtSet({ ...main.before, rir: null })}</span>
+        </div>
+        {list.length > 1 && (
+          <div className="mag-more">
+            {list.slice(1).map((r) => <span key={r.name}><b>{r.name}</b> · {fmtSet({ ...r.now, rir: null })}</span>)}
+          </div>
+        )}
+        <button className="mag-btn press" onClick={onDone}>Ver mi entreno</button>
       </div>
     </div>, document.body)
+}
+
+function Laurel({ flip }: { flip?: boolean }) {
+  return (
+    <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true" style={{ transform: flip ? 'scaleX(-1)' : undefined }}>
+      <path d="M30 36 C16 32 8 22 10 6" fill="none" stroke="#FACC15" strokeWidth="2" strokeLinecap="round" />
+      {[[11, 10, -40], [12, 17, -30], [15, 23, -20], [19, 28, -5], [24, 32, 10]].map(([x, y, r], i) => (
+        <ellipse key={i} cx={x} cy={y} rx="2.6" ry="5.5" fill="#FACC15" transform={`rotate(${r} ${x} ${y}) translate(-4 0)`} />
+      ))}
+    </svg>
+  )
 }

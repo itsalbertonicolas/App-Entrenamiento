@@ -213,7 +213,7 @@ export default function WorkoutSession() {
           </div>
         </div>, document.body)}
 
-      {prs && <PrBurst list={prs.list} onDone={() => nav('/registro/' + prs.logId, { replace: true })} />}
+      {prs && <PrBurst list={prs.list} athlete={profile?.full_name} onDone={() => nav('/registro/' + prs.logId, { replace: true })} />}
     </div>
   )
 }
