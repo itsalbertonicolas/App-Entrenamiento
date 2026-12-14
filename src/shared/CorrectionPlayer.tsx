@@ -69,9 +69,12 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 
 // Audio por Web Audio: reloj propio, pausa y salto exactos (el <audio> del iPhone falla con estas grabaciones)
 let sharedCtx: AudioContext | null = null
-function audioCtx() {
+/** Tipo de sesión de audio del iPhone: 'playback' suena en silencio pero bloquea el micro; para grabar hay que volver a 'play-and-record'. */
+export function setAudioSession(type: 'playback' | 'play-and-record' | 'auto') {
   const nav = navigator as Navigator & { audioSession?: { type: string } }
-  try { if (nav.audioSession) nav.audioSession.type = 'playback' } catch { /* iPhone en silencio: que suene igual */ }
+  try { if (nav.audioSession) nav.audioSession.type = type } catch { /* no soportado */ }
+}
+function audioCtx() {
   if (!sharedCtx) sharedCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
   return sharedCtx
 }
@@ -93,7 +96,7 @@ export function CorrectionPlayer({ data, videoUrl, audioUrl, dark }: { data: Cor
     fetch(audioUrl).then((r) => r.arrayBuffer()).then((ab) => new Promise<AudioBuffer>((res, rej) => audioCtx().decodeAudioData(ab, res, rej)))
       .then((b) => { if (!live) return; buf.current = b; setTotal(Math.max(data.duration / 1000, b.duration)); setReady(true) })
       .catch(() => { if (live) setReady(true) }) // sin voz: se reproduce igualmente la imagen
-    return () => { live = false; try { src.current?.stop() } catch { /* ya parado */ } }
+    return () => { live = false; try { src.current?.stop() } catch { /* ya parado */ } setAudioSession('auto') }
   }, [audioUrl, data.duration])
 
   const now = () => { const c = clock.current; return c.playing ? audioCtx().currentTime - c.startedAt : c.offset }
@@ -109,6 +112,7 @@ export function CorrectionPlayer({ data, videoUrl, audioUrl, dark }: { data: Cor
     }
   }
   const play = async () => {
+    setAudioSession('playback') // que suene aunque el iPhone esté en silencio
     const ctx = audioCtx()
     if (ctx.state !== 'running') await ctx.resume().catch(() => {})
     let at = clock.current.offset
@@ -123,6 +127,7 @@ export function CorrectionPlayer({ data, videoUrl, audioUrl, dark }: { data: Cor
     src.current = null
     clock.current = { playing: false, offset: Math.min(at, total), startedAt: 0 }
     setPlaying(false)
+    setAudioSession('auto')
   }
   const toggle = () => { if (!ready) return; if (clock.current.playing) pause(); else play() }
   const seek = (sec: number) => {

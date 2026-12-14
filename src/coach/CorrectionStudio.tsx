@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { copyMedia, must, supabase, upload } from '../lib/supabase'
 import { Icon } from '../ui/Icon'
 import { useToast } from '../ui/Toast'
-import { CorrectionPlayer, drawStrokes, type CorrEvent, type CorrectionData, type Pt, type Stroke } from '../shared/CorrectionPlayer'
+import { CorrectionPlayer, drawStrokes, setAudioSession, type CorrEvent, type CorrectionData, type Pt, type Stroke } from '../shared/CorrectionPlayer'
 
 const COLORS = ['#EF4444', '#FACC15', '#22C55E', '#3B82F6', '#FFFFFF']
 type Live = Stroke & { trace: [number, number, number][] } // puntos con su momento (performance.now)
@@ -110,6 +110,7 @@ export default function CorrectionStudio({ src, videoPath, videoId, athleteId, l
 
   async function startRec() {
     try {
+      setAudioSession('play-and-record') // si antes se escuchó una corrección, el iPhone tendría el micro bloqueado
       const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
       const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported(m))
       const r = new MediaRecorder(mic, mime ? { mimeType: mime, audioBitsPerSecond: 64_000 } : undefined)
@@ -126,6 +127,7 @@ export default function CorrectionStudio({ src, videoPath, videoId, athleteId, l
           aspect: v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9,
           start: startState, events: info?.events ?? [],
         }
+        setAudioSession('auto')
         setResult({ blob, url: URL.createObjectURL(blob), data })
       }
       const mt = mic.getAudioTracks()[0]
@@ -133,7 +135,10 @@ export default function CorrectionStudio({ src, videoPath, videoId, athleteId, l
       r.start()
       recRef.current = { start: performance.now(), events: [] }
       setElapsed(0); setRec({ r, mic, start: Date.now() })
-    } catch { toast('No se pudo usar el micrófono. Revisa los permisos del navegador.') }
+    } catch (e) {
+      const n = (e as Error).name
+      toast(n === 'NotAllowedError' ? 'El navegador no deja usar el micrófono. Permítelo en Ajustes > Safari > Micrófono.' : `No se pudo empezar a grabar (${n || (e as Error).message}). Cierra y abre la app.`)
+    }
   }
   const stopRec = () => {
     const v = video.current
@@ -169,7 +174,7 @@ export default function CorrectionStudio({ src, videoPath, videoId, athleteId, l
         <div className="row between">
           <button className="small" style={{ color: '#A9AFBF' }} onClick={() => { if (rec) stopRec(); onClose() }}>‹ Cerrar</button>
           <strong>Corrección en vídeo</strong>
-          <span className="tiny" style={{ width: 50, textAlign: 'right', color: '#5B6170' }}>v5</span>
+          <span className="tiny" style={{ width: 50, textAlign: 'right', color: '#5B6170' }}>v6</span>
         </div>
 
         {result ? (
