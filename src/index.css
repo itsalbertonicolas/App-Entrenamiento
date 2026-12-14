@@ -243,7 +243,7 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .prb { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: safe center; padding: 16px 18px calc(16px + env(safe-area-inset-bottom)); overflow: hidden auto;
   background: rgba(2,4,12,.9); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: fade .35s ease both }
 /* Golpe: cae desde la pantalla hacia la portada, rebota y tiembla */
-.slam { animation: slam .55s var(--d, 0s) cubic-bezier(.2,.9,.3,1) both }
+.slam { animation: slam .42s var(--d, 0s) cubic-bezier(.2,.9,.3,1) both }
 @keyframes slam {
   0% { scale: 3.2; opacity: 0; filter: blur(3px) }
   38% { scale: .93; opacity: 1; filter: none; translate: 0 0 }
@@ -313,3 +313,5 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .mag-t1 > .slam { display: inline-block }
 .mag-date { align-self: center; translate: -26px 0; margin-top: 30px }
 .mag-save { position: absolute; top: 12px; right: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 11px; border-radius: 999px; background: #fff; color: #0B1120; font-size: 12.5px; font-weight: 700; box-shadow: 2px 2px 0 #0B1120; animation: fade .5s var(--d, 0s) both }
+.mag-t1 { text-shadow: 4px 4px 0 #0B1120 }
+.mag-star-wrap { display: inline-flex; filter: drop-shadow(4px 4px 0 #0B1120) }

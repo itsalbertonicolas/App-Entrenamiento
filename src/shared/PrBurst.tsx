@@ -18,9 +18,9 @@ function gain(r: Rec) {
 }
 
 /** Pausa entre cada golpe (s). */
-const STEP = 0.5
+const STEP = 0.32
 /** Momentos de cada impacto (ms), para el sonido. */
-export const impactTimes = (n: number) => Array.from({ length: n }, (_, i) => Math.round((0.35 + i * STEP) * 1000))
+export const impactTimes = (n: number) => Array.from({ length: n }, (_, i) => Math.round((0.25 + i * STEP) * 1000))
 
 /**
  * Celebración de récord: la pantalla se oscurece y la portada se monta pieza a pieza.
@@ -34,11 +34,10 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
   const today = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '')
   // Orden de los golpes: 0 fondo, luego cada texto
   let n = 0
-  const at = () => ({ ['--d' as string]: `${0.35 + n++ * STEP}s` })
+  const at = () => ({ ['--d' as string]: `${0.25 + n++ * STEP}s` })
   const bg = at()
-  const tNum = many ? at() : null
   const t1 = at(), t2 = at(), t3 = at(), gainS = at(), hand = at(), box = at()
-  const btn = { ['--d' as string]: `${0.35 + n * STEP + 0.25}s` }
+  const btn = { ['--d' as string]: `${0.25 + n * STEP + 0.15}s` }
   const magRef = useRef<HTMLDivElement>(null)
   const [saving, setSaving] = useState(false)
 
@@ -67,21 +66,18 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
         <span className="mag-date">{today}</span>
         <span className="mag-blob b1" /><span className="mag-blob b2" /><span className="mag-blob b3" />
         <h2 className="mag-title">
-          <span className="mag-t1">
-            {tNum && <span className="slam" style={tNum}>{list.length}&nbsp;</span>}
-            <span className="slam" style={t1}>{many ? 'nuevos' : 'Nuevo'}</span>
-          </span>
+          <span className="mag-t1"><span className="slam" style={t1}>{many ? `${list.length} nuevos` : 'Nuevo'}</span></span>
           <span className="mag-t2 slam" style={t2}>{many ? 'Récords' : 'Récord'}</span>
           <span className="mag-t3 slam" style={t3}>{many ? 'Personales' : 'Personal'}</span>
         </h2>
 
         <div className="mag-gainrow slam" style={gainS}>
           {many ? <>
-            <span className="mag-star"><b>×{list.length}</b></span>
-            <span className="mag-tape">récords en un<br />solo entreno</span>
+            <span className="mag-star-wrap"><span className="mag-star"><b>×{list.length}</b></span>
+            </span><span className="mag-tape">récords en un<br />solo entreno</span>
           </> : <>
-            <span className="mag-star"><b>{g.big}</b><small>{g.unit}</small></span>
-            <span className="mag-tape">más que tu<br />mejor marca</span>
+            <span className="mag-star-wrap"><span className="mag-star"><b>{g.big}</b><small>{g.unit}</small></span>
+            </span><span className="mag-tape">más que tu<br />mejor marca</span>
           </>}
         </div>
 
