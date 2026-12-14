@@ -26,6 +26,7 @@ export default function WorkoutSession() {
   const [video, setVideo] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [rateOpen, setRateOpen] = useState(false)
+  const [leaveAsk, setLeaveAsk] = useState(false)
   const [rating, setRating] = useState<number | null>(null)
   const [hist, setHist] = useState<{ name: string; sessions: Session[] } | null>(null)
   const [prs, setPrs] = useState<{ logId: string; list: { name: string; now: SetVal; before: SetVal }[] } | null>(null)
@@ -93,8 +94,10 @@ export default function WorkoutSession() {
       <div className="overlay-inner">
         <div style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--bg)', padding: '16px 20px 10px' }} className="stack">
           <div className="row between">
-            <button className="mute" onClick={() => nav(-1)}>Cerrar</button>
-            <span className="small mute">{done} de {all.length} series</span>
+            <button className="mute" onClick={() => {
+              const typed = all.some((r) => r.done || r.weight || r.reps || r.rir) || Object.values(notes).some((n) => n.trim())
+              if (typed) setLeaveAsk(true); else nav(-1)
+            }}>Cerrar</button>
           </div>
           <h1 className="display" style={{ fontSize: 26 }}>{item.workouts?.name ?? 'Entrenamiento'}</h1>
           <div className="bar-track" style={{ flex: 'none' }}><div className="bar-fill" style={{ width: `${all.length ? (done / all.length) * 100 : 0}%`, background: 'var(--blue)' }} /></div>
@@ -178,6 +181,16 @@ export default function WorkoutSession() {
               })}
             </div>
             <button className="btn block" style={{ height: 54, fontSize: 16 }} onClick={finish} disabled={saving}>{saving ? 'Guardando…' : rating ? 'Guardar entreno' : 'Guardar sin valorar'}</button>
+          </div>
+        </div>, document.body)}
+
+      {leaveAsk && createPortal(
+        <div className="modal-back" style={{ alignItems: 'center' }} onClick={() => setLeaveAsk(false)}>
+          <div className="modal pop stack" role="dialog" aria-label="Salir del entreno" onClick={(ev) => ev.stopPropagation()} style={{ borderRadius: 24, margin: 16, width: 'calc(100% - 32px)', textAlign: 'center', ['--gap' as string]: '12px' }}>
+            <h2 className="display" style={{ fontSize: 21 }}>¿Salir sin guardar el entrenamiento?</h2>
+            <p className="small mute">Tu entrenador no lo verá hasta que pulses «Terminar entrenamiento». Lo que has apuntado se queda en este móvil para cuando vuelvas.</p>
+            <button className="btn block" style={{ height: 52 }} onClick={() => setLeaveAsk(false)}>Seguir entrenando</button>
+            <button className="btn ghost block" style={{ height: 48, color: '#DC2626' }} onClick={() => { setLeaveAsk(false); nav(-1) }}>Salir</button>
           </div>
         </div>, document.body)}
 
