@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useSession } from '../lib/session'
-import { must, supabase } from '../lib/supabase'
+import { must, signedUrl, supabase, type CalendarItem } from '../lib/supabase'
+import FormSheet from './FormSheet'
 import { DAYS, addDays, iso, longDate, startOfWeek } from '../lib/format'
 import { KIND_LABEL, useActivities, useWeek } from './data'
 import { feelColor } from './ActivitySheet'
@@ -20,6 +21,15 @@ export default function Agenda() {
   const dayAct = (activities ?? []).filter((a) => a.date === sel)
   const [dir, setDir] = useState<'' | 'l' | 'r'>('')
   const touch = useRef<{ x: number; y: number } | null>(null)
+  const [form, setForm] = useState<CalendarItem | null>(null)
+
+  async function openResource(t: CalendarItem) {
+    const r = t.resources
+    const url = r?.path ? await signedUrl(r.path) : r?.url
+    if (url) window.open(url, '_blank', 'noopener')
+    else toast('Este archivo ya no está disponible')
+    if (!t.done_at) { await supabase.from('calendar_items').update({ done_at: new Date().toISOString() }).eq('id', t.id); reload() }
+  }
 
   async function removeAct(id: string) {
     await must(supabase.from('activities').delete().eq('id', id))
@@ -78,13 +88,14 @@ export default function Agenda() {
         const body = (
           <>
             <span className="avatar" style={{ width: 46, height: 46, borderRadius: 15, fontSize: 11, background: strong ? 'rgba(255,255,255,.18)' : t.done_at ? 'var(--blue)' : 'var(--line-2)', color: strong || t.done_at ? '#fff' : 'var(--ink)' }}>
-              {t.done_at ? <Icon name="check" size={20} stroke={2.6} /> : <Icon name={isW ? 'dumbbell' : t.kind === 'checkin' ? 'chart' : 'check'} size={20} />}
+              {t.done_at ? <Icon name="check" size={20} stroke={2.6} /> : <Icon name={isW ? 'dumbbell' : ICON[t.kind] ?? 'check'} size={20} />}
             </span>
             <span className="stack grow" style={{ ['--gap' as string]: '3px' }}>
-              <span style={{ fontWeight: 600, fontSize: 15 }}>{t.workouts?.name ?? t.title ?? KIND_LABEL[t.kind]}</span>
+              <span style={{ fontWeight: 600, fontSize: 15 }}>{t.workouts?.name ?? t.resources?.title ?? t.title ?? KIND_LABEL[t.kind]}</span>
               <span className="small" style={{ opacity: .75 }}>{KIND_LABEL[t.kind]}{t.done_at ? ' · hecho' : ''}</span>
+              {t.kind === 'cardio' && t.details && <span className="small" style={{ opacity: .75 }}>{t.details}</span>}
             </span>
-            <span className="small" style={{ fontWeight: 600 }}>{isW ? (t.done_at ? 'Ver' : 'Empezar') : t.done_at ? 'Deshacer' : 'Marcar'}</span>
+            <span className="small" style={{ fontWeight: 600 }}>{isW ? (t.done_at ? 'Ver' : 'Empezar') : t.kind === 'form' ? (t.done_at ? 'Ver' : 'Responder') : t.kind === 'video' || t.kind === 'document' ? 'Abrir' : t.done_at ? 'Deshacer' : 'Marcar'}</span>
           </>
         )
         const style = { borderRadius: 22, padding: 18, textDecoration: 'none', textAlign: 'left' as const, background: strong ? 'var(--blue)' : '#fff', color: strong ? '#fff' : 'var(--ink)', animationDelay: `${idx * 60}ms` }
@@ -94,6 +105,8 @@ export default function Agenda() {
             <Link to={`/evolucion?revision=${t.id}`} className="row press" style={style}>{body}</Link>
           </div>
         )
+        if (t.kind === 'form') return <button key={t.id} className="row press enter" style={style} onClick={() => setForm(t)}>{body}</button>
+        if (t.kind === 'video' || t.kind === 'document') return <button key={t.id} className="row press enter" style={style} onClick={() => openResource(t)}>{body}</button>
         return <button key={t.id} className="row press enter" style={style} onClick={() => toggle(t.id, !!t.done_at)}>{body}</button>
       })}
       {dayAct.length > 0 && <span className="small mute" style={{ fontWeight: 600, paddingTop: 4 }}>Actividades registradas</span>}
@@ -109,6 +122,9 @@ export default function Agenda() {
         </div>
       ))}
       </div>
+      {form && <FormSheet item={form} onClose={() => setForm(null)} onDone={() => { setForm(null); reload() }} />}
     </main>
   )
 }
+
+const ICON: Record<string, string> = { checkin: 'chart', form: 'edit', video: 'play', document: 'file', cardio: 'flame' }

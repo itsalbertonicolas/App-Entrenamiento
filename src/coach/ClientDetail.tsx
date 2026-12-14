@@ -1,23 +1,23 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { must, supabase, type CalendarItem, type Profile, type Workout } from '../lib/supabase'
+import { must, supabase, type Profile } from '../lib/supabase'
 import { useSession } from '../lib/session'
-import { DAYS, addDays, euros, iso, longDate, num, shortDate, startOfWeek } from '../lib/format'
+import { euros, iso, longDate, num, shortDate } from '../lib/format'
 import { hardColor, useStreak } from '../lib/training'
 import { Avatar, LineChart, Loading } from '../ui/bits'
 import { Icon } from '../ui/Icon'
 import { useToast } from '../ui/Toast'
 import { EvolutionView } from '../athlete/Evolution'
-import { KIND_LABEL } from '../athlete/data'
 import Chat from '../shared/Chat'
 import { STATUS_STYLE, useList } from './data'
+import PlanCalendar from './PlanCalendar'
 
-const TABS = [['resumen', 'Resumen'], ['agenda', 'Agenda'], ['entrenos', 'Entrenos'], ['evolucion', 'Evolución'], ['archivos', 'Archivos'], ['mensajes', 'Mensajes'], ['pagos', 'Pagos']] as const
+const TABS = [['planificacion', 'Planificación'], ['entrenos', 'Entrenos'], ['evolucion', 'Evolución'], ['resumen', 'Información'], ['archivos', 'Archivos'], ['mensajes', 'Mensajes'], ['pagos', 'Pagos']] as const
 
 export default function ClientDetail() {
   const { id = '' } = useParams()
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') ?? 'resumen'
+  const tab = params.get('tab') === 'agenda' ? 'planificacion' : params.get('tab') ?? 'planificacion'
   const { profile: me } = useSession()
   const [p, setP] = useState<Profile | null>(null)
   const load = useCallback(() => supabase.from('profiles').select('*').eq('id', id).single().then(({ data }) => setP(data)), [id])
@@ -26,23 +26,23 @@ export default function ClientDetail() {
   const isMe = p.id === me.id
 
   return (
-    <div className="stack enter" style={{ ['--gap' as string]: '18px' }}>
+    <div className="stack enter" style={{ ['--gap' as string]: '14px' }}>
       <Link to="/entrenador/clientes" className="small mute" style={{ textDecoration: 'none' }}>‹ Clientes</Link>
-      <div className="row">
-        <Avatar name={p.full_name} path={p.avatar_path} size={56} />
-        <div className="stack grow" style={{ ['--gap' as string]: '2px' }}>
-          <h1 className="display" style={{ fontSize: 26 }}>{p.full_name}{isMe && ' (yo)'}</h1>
-          <span className="small mute">{p.goal || 'Sin objetivo indicado'} · cliente desde {shortDate(p.created_at)}</span>
+      <div className="row" style={{ ['--gap' as string]: '12px' }}>
+        <Avatar name={p.full_name} path={p.avatar_path} size={46} />
+        <div className="stack grow" style={{ ['--gap' as string]: '1px', minWidth: 0 }}>
+          <h1 className="display" style={{ fontSize: 21, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.full_name}{isMe && ' (yo)'}</h1>
+          <span className="small mute" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.goal || 'Sin objetivo indicado'} · cliente desde {shortDate(p.created_at)}</span>
         </div>
       </div>
-      <div className="row wrap" style={{ ['--gap' as string]: '6px' }}>
+      <div className="tab-scroll" role="tablist">
         {TABS.filter(([k]) => !(isMe && (k === 'mensajes' || k === 'pagos'))).map(([k, l]) => (
-          <button key={k} className="chip" style={{ flexShrink: 0 }} aria-pressed={tab === k} onClick={() => setParams({ tab: k }, { replace: true })}>{l}</button>
+          <button key={k} role="tab" aria-selected={tab === k} className="chip" style={{ flexShrink: 0 }} aria-pressed={tab === k} onClick={() => setParams({ tab: k }, { replace: true })}>{l}</button>
         ))}
       </div>
       <div key={tab} className="enter">
         {tab === 'resumen' && <Summary p={p} onChange={load} isMe={isMe} />}
-        {tab === 'agenda' && <AgendaTab athleteId={p.id} />}
+        {tab === 'planificacion' && <PlanCalendar athleteId={p.id} />}
         {tab === 'entrenos' && <LogsTab athleteId={p.id} />}
         {tab === 'evolucion' && <EvolutionView athleteId={p.id} canEdit={false} />}
         {tab === 'archivos' && <FilesTab athleteId={p.id} />}
@@ -84,98 +84,6 @@ function Summary({ p, onChange, isMe }: { p: Profile; onChange: () => void; isMe
             </div>
           ))}
       </section>
-    </div>
-  )
-}
-
-function AgendaTab({ athleteId }: { athleteId: string }) {
-  const toast = useToast()
-  const [from, setFrom] = useState(() => startOfWeek())
-  const [items, setItems] = useState<CalendarItem[]>([])
-  const [acts, setActs] = useState<{ id: string; date: string; kind: string; duration_min: number }[]>([])
-  const { rows: workouts } = useList<Workout>('workouts', 'id,name', 'name')
-  const { rows: programs } = useList<{ id: string; name: string; weeks: number }>('programs', 'id,name,weeks', 'name')
-  const [add, setAdd] = useState({ date: iso(new Date()), kind: 'workout', workout_id: '', title: '' })
-  const [asg, setAsg] = useState({ program: '', start: iso(addDays(startOfWeek(), 7)) })
-  const days = useMemo(() => Array.from({ length: 28 }, (_, i) => addDays(from, i)), [from])
-
-  const load = useCallback(async () => {
-    const { data } = await supabase.from('calendar_items').select('*, workouts(id,name)').eq('athlete_id', athleteId)
-      .gte('date', iso(from)).lte('date', iso(addDays(from, 27))).order('date')
-    setItems((data ?? []) as CalendarItem[])
-    const { data: a } = await supabase.from('activities').select('id,date,kind,duration_min').eq('athlete_id', athleteId)
-      .gte('date', iso(from)).lte('date', iso(addDays(from, 27))).order('created_at')
-    setActs(a ?? [])
-  }, [athleteId, from])
-  useEffect(() => { load() }, [load])
-
-  async function addItem() {
-    if (add.kind === 'workout' && !add.workout_id) return toast('Elige un entrenamiento')
-    await must(supabase.from('calendar_items').insert({ athlete_id: athleteId, date: add.date, kind: add.kind, workout_id: add.kind === 'workout' ? add.workout_id : null, title: add.title || null }))
-    toast('Añadido a la agenda'); load()
-  }
-  async function assign() {
-    if (!asg.program) return toast('Elige un programa')
-    const { data, error } = await supabase.rpc('assign_program', { p_program: asg.program, p_athlete: athleteId, p_start: asg.start })
-    if (error) return toast(error.message)
-    toast(`Programa asignado (${data} tareas)`); setFrom(startOfWeek(new Date(asg.start + 'T12:00'))); load()
-  }
-  async function remove(id: string) { await must(supabase.from('calendar_items').delete().eq('id', id)); load() }
-
-  return (
-    <div className="stack" style={{ ['--gap' as string]: '16px' }}>
-      <div className="auto-grid" style={{ ['--min' as string]: '280px' }}>
-        <section className="card stack">
-          <span className="h2" style={{ fontSize: 15 }}>Asignar programa</span>
-          <select className="input" aria-label="Programa" value={asg.program} onChange={(e) => setAsg({ ...asg, program: e.target.value })}>
-            <option value="">Elige un programa…</option>
-            {(programs ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.weeks} sem)</option>)}
-          </select>
-          <div className="field"><label htmlFor="as-start">Empieza el (lunes recomendado)</label><input id="as-start" type="date" className="input" value={asg.start} onChange={(e) => setAsg({ ...asg, start: e.target.value })} /></div>
-          <button className="btn" onClick={assign}>Asignar</button>
-        </section>
-        <section className="card stack">
-          <span className="h2" style={{ fontSize: 15 }}>Añadir un día suelto</span>
-          <div className="grid">
-            <input type="date" aria-label="Fecha" className="input" value={add.date} onChange={(e) => setAdd({ ...add, date: e.target.value })} />
-            <select className="input" aria-label="Tipo" value={add.kind} onChange={(e) => setAdd({ ...add, kind: e.target.value })}>
-              {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select>
-          </div>
-          {add.kind === 'workout'
-            ? <select className="input" aria-label="Entrenamiento" value={add.workout_id} onChange={(e) => setAdd({ ...add, workout_id: e.target.value })}>
-                <option value="">Elige un entrenamiento…</option>{(workouts ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
-            : <input className="input" aria-label="Título" placeholder="Título (opcional)" value={add.title} onChange={(e) => setAdd({ ...add, title: e.target.value })} />}
-          <button className="btn" onClick={addItem}>Añadir</button>
-        </section>
-      </div>
-      <div className="row between">
-        <button className="btn sm ghost" onClick={() => setFrom(addDays(from, -28))}><Icon name="back" size={16} /> Antes</button>
-        <span className="small mute">{shortDate(from)} – {shortDate(addDays(from, 27))}</span>
-        <button className="btn sm ghost" onClick={() => setFrom(addDays(from, 28))}>Después <Icon name="next" size={16} /></button>
-      </div>
-      <div className="card cal-card">
-        <div className="grid cal-grid" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
-          {DAYS.map((d) => <span key={d} className="small mute" style={{ textAlign: 'center', fontWeight: 600 }}>{d}</span>)}
-          {days.map((d) => {
-            const k = iso(d), list = items.filter((i) => i.date === k)
-            return (
-              <div key={k} className="stack" style={{ minHeight: 70, minWidth: 0, background: k === iso(new Date()) ? 'var(--blue-soft)' : 'var(--bg)', borderRadius: 12, padding: 6, ['--gap' as string]: '4px' }}>
-                <span className="tiny mute">{d.getDate()}</span>
-                {list.map((i) => (
-                  <span key={i.id} className="row tiny" style={{ ['--gap' as string]: '4px', background: i.kind === 'workout' ? 'var(--blue)' : i.kind === 'checkin' ? 'var(--ink)' : '#fff', color: i.kind === 'workout' || i.kind === 'checkin' ? '#fff' : 'var(--ink)', padding: '3px 4px', borderRadius: 6, fontWeight: 600, minWidth: 0, opacity: i.done_at ? .55 : 1 }}>
-                    <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.done_at ? '✓ ' : ''}{i.workouts?.name ?? i.title ?? KIND_LABEL[i.kind]}</span>
-                    <button aria-label="Quitar" onClick={() => remove(i.id)} style={{ opacity: .7 }}><Icon name="x" size={12} /></button>
-                  </span>
-                ))}
-                {acts.filter((a) => a.date === k).map((a) => (
-                  <span key={a.id} className="tiny" title={`${a.kind} · ${a.duration_min} min`} style={{ background: '#E9F8EF', color: '#166534', padding: '3px 4px', borderRadius: 6, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.kind} {a.duration_min}′</span>
-                ))}
-              </div>
-            )
-          })}
-        </div>
-      </div>
     </div>
   )
 }

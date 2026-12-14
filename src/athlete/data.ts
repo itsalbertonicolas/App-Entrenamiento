@@ -6,9 +6,10 @@ export function useWeek(athleteId: string | undefined, weekStart: Date) {
   const [items, setItems] = useState<CalendarItem[] | null>(null)
   const load = useCallback(async () => {
     if (!athleteId) return
-    const { data } = await supabase.from('calendar_items').select('*, workouts(id,name,notes)')
+    const { data } = await supabase.from('calendar_items').select('*, workouts(id,name,notes), resources(title,kind,url,path)')
       .eq('athlete_id', athleteId).gte('date', iso(weekStart)).lte('date', iso(addDays(weekStart, 6))).order('date')
-    setItems((data as CalendarItem[]) ?? [])
+    // Los mensajes programados no se enseñan: llegan al chat el día indicado
+    setItems(((data as CalendarItem[]) ?? []).filter((i) => i.kind !== 'message'))
   }, [athleteId, weekStart])
   useEffect(() => { load() }, [load])
   return { items, reload: load }
@@ -35,7 +36,7 @@ export function weekAdherence(items: CalendarItem[]) {
 
 export const thisWeek = () => startOfWeek(new Date())
 
-export const KIND_LABEL: Record<string, string> = { workout: 'Entrenamiento', checkin: 'Revisión', task: 'Tarea', rest: 'Descanso' }
+export const KIND_LABEL: Record<string, string> = { workout: 'Entrenamiento', checkin: 'Registrar evolución', task: 'Tarea', rest: 'Descanso', form: 'Formulario', video: 'Vídeo', document: 'Documento', cardio: 'Cardio', message: 'Mensaje' }
 
 /** Actividades adicionales de una semana. Se recargan solas al registrar una nueva. */
 export function useActivities(athleteId: string | undefined, from: Date, days = 7) {

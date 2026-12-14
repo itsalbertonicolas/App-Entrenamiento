@@ -16,7 +16,7 @@ export function useClients() {
     const monthStart = iso(new Date(now.getFullYear(), now.getMonth(), 1))
     const weekStart = iso(startOfWeek(now))
     const { data: items } = await supabase.from('calendar_items').select('athlete_id, date, kind, done_at')
-      .gte('date', monthStart < weekStart ? monthStart : weekStart).lte('date', iso(now)).neq('kind', 'rest')
+      .gte('date', monthStart < weekStart ? monthStart : weekStart).lte('date', iso(now)).not('kind', 'in', '(rest,message)')
     const pct = (id: string, from: string) => {
       const l = (items ?? []).filter((i) => i.athlete_id === id && i.date >= from)
       return l.length ? Math.round((l.filter((i) => i.done_at).length / l.length) * 100) : null

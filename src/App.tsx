@@ -4,7 +4,7 @@ import { SessionProvider, useSession } from './lib/session'
 import { configured, supabase } from './lib/supabase'
 import { ToastProvider, useToast } from './ui/Toast'
 import { useLiveNotifications } from './lib/notify'
-import { useTrainingReminder } from './lib/reminder'
+import { useScheduledMessages, useTrainingReminder } from './lib/reminder'
 import { Loading } from './ui/bits'
 import Login from './pages/Login'
 import Invite from './pages/Invite'
@@ -38,6 +38,7 @@ function Gate({ children }: { children: ReactNode }) {
   const toast = useToast()
   useLiveNotifications(profile?.id, toast)
   useTrainingReminder(profile, toast)
+  useScheduledMessages(profile?.id)
   if (loading) return <Loading />
   if (!session) return <Login />
   if (!profile) return (

@@ -37,3 +37,15 @@ export function useTrainingReminder(profile: Profile | null, toast: (m: string) 
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVis) }
   }, [profile, toast])
 }
+
+/** Envía al chat los mensajes programados cuyo día ya ha llegado (lo hace quien abra la app primero). */
+export function useScheduledMessages(userId: string | undefined) {
+  useEffect(() => {
+    if (!userId) return
+    const run = () => { supabase.rpc('deliver_due_messages').then(() => {}, () => {}) }
+    run()
+    const onVis = () => { if (!document.hidden) run() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [userId])
+}
