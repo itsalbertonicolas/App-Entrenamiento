@@ -128,6 +128,8 @@ export default function CorrectionStudio({ src, videoPath, videoId, athleteId, l
         }
         setResult({ blob, url: URL.createObjectURL(blob), data })
       }
+      const mt = mic.getAudioTracks()[0]
+      if (mt) { mt.onended = () => toast('El móvil ha cortado el micrófono. Vuelve a grabar.'); mt.onmute = () => toast('El micrófono se ha silenciado') }
       r.start()
       recRef.current = { start: performance.now(), events: [] }
       setElapsed(0); setRec({ r, mic, start: Date.now() })
@@ -167,7 +169,7 @@ export default function CorrectionStudio({ src, videoPath, videoId, athleteId, l
         <div className="row between">
           <button className="small" style={{ color: '#A9AFBF' }} onClick={() => { if (rec) stopRec(); onClose() }}>‹ Cerrar</button>
           <strong>Corrección en vídeo</strong>
-          <span className="tiny" style={{ width: 50, textAlign: 'right', color: '#5B6170' }}>v4</span>
+          <span className="tiny" style={{ width: 50, textAlign: 'right', color: '#5B6170' }}>v5</span>
         </div>
 
         {result ? (
