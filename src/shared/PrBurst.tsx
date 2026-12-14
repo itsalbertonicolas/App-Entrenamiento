@@ -1,5 +1,7 @@
-import { useMemo } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { toPng } from 'html-to-image'
+import { Icon } from '../ui/Icon'
 import { fmtSet, type SetVal } from '../lib/training'
 import '@fontsource/anton/latin-400.css'
 import '@fontsource/permanent-marker/latin-400.css'
@@ -15,12 +17,14 @@ function gain(r: Rec) {
   return { big: `+${Math.max(dr, 1)}`, unit: dr === 1 ? 'rep' : 'reps' }
 }
 
-/** Momento de la explosión (ms). Aquí sonará el sonido. */
-export const BURST_AT = 2000
+/** Pausa entre cada golpe (s). */
+const STEP = 0.5
+/** Momentos de cada impacto (ms), para el sonido. */
+export const impactTimes = (n: number) => Array.from({ length: n }, (_, i) => Math.round((0.35 + i * STEP) * 1000))
 
 /**
- * Celebración de récord: la pantalla se oscurece, un destello carga en el centro
- * unos 2 segundos, explota y sale una portada de revista con el récord.
+ * Celebración de récord: la pantalla se oscurece y la portada se monta pieza a pieza.
+ * Cada pieza cae "desde la pantalla" sobre la portada y tiembla como un impacto.
  */
 export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: string; onDone: () => void }) {
   const main = list[0]!
@@ -28,53 +32,63 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
   const many = list.length > 1
   const first = (athlete ?? '').trim().split(/\s+/)[0] ?? ''
   const today = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '')
-  const sparks = useMemo(() => Array.from({ length: 70 }, (_, i) => {
-    const a = (i / 70) * Math.PI * 2 + (i % 3) * 0.11
-    const d = 170 + ((i * 53) % 220)
-    return { x: Math.cos(a) * d, y: Math.sin(a) * d, s: 4 + (i % 4) * 3, c: ['#FACC15', '#F59E0B', '#60A5FA', '#FFFFFF', '#FDE68A'][i % 5], dl: (i % 7) * 0.015, r: i % 3 === 0 }
-  }), [])
-  const inward = useMemo(() => Array.from({ length: 18 }, (_, i) => {
-    const a = (i / 18) * Math.PI * 2
-    return { x: Math.cos(a) * 150, y: Math.sin(a) * 150, dl: (i % 6) * 0.28 }
-  }), [])
+  // Orden de los golpes: 0 fondo, luego cada texto
+  let n = 0
+  const at = () => ({ ['--d' as string]: `${0.35 + n++ * STEP}s` })
+  const bg = at()
+  const tNum = many ? at() : null
+  const t1 = at(), t2 = at(), t3 = at(), gainS = at(), hand = at(), box = at()
+  const btn = { ['--d' as string]: `${0.35 + n * STEP + 0.25}s` }
+  const magRef = useRef<HTMLDivElement>(null)
+  const [saving, setSaving] = useState(false)
+
+  async function saveImage() {
+    const el = magRef.current
+    if (!el || saving) return
+    setSaving(true)
+    try {
+      const opts = { pixelRatio: 3, cacheBust: true, filter: (node: HTMLElement) => !node.classList?.contains('no-capture'), style: { transform: 'none' } }
+      await toPng(el, opts) // la primera pasada carga las fuentes en iPhone
+      const url = await toPng(el, opts)
+      const blob = await (await fetch(url)).blob()
+      const file = new File([blob], 'nuevo-record.png', { type: 'image/png' })
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] }).catch(() => {})
+      } else {
+        const a = document.createElement('a'); a.href = url; a.download = 'nuevo-record.png'; a.click()
+      }
+    } finally { setSaving(false) }
+  }
 
   return createPortal(
     <div className="prb" role="dialog" aria-label="Nuevo récord personal">
-      <div className="prb-fx" aria-hidden="true">
-        {inward.map((p, i) => <span key={i} className="prb-in" style={{ ['--x' as string]: `${p.x}px`, ['--y' as string]: `${p.y}px`, animationDelay: `${p.dl}s` }} />)}
-        <span className="prb-core" />
-        <span className="prb-flash" />
-        <span className="prb-ring" /><span className="prb-ring r2" /><span className="prb-ring r3" />
-        {sparks.map((p, i) => (
-          <span key={i} className="prb-p" style={{ ['--x' as string]: `${p.x}px`, ['--y' as string]: `${p.y}px`, width: p.s, height: p.r ? p.s * 2 : p.s, borderRadius: p.r ? 2 : '50%', background: p.c, animationDelay: `${BURST_AT / 1000 + p.dl}s` }} />
-        ))}
-      </div>
-
-      <div className={"mag" + (list.length >= 4 ? " compact" : "")}>
+      <div ref={magRef} className={'mag' + (list.length >= 4 ? ' compact' : '')} style={bg}>
+        <button className="mag-save press no-capture" style={btn} onClick={saveImage} disabled={saving}><Icon name="download" size={15} stroke={2.4} /> {saving ? 'Preparando…' : 'Guardar imagen'}</button>
         <span className="mag-date">{today}</span>
         <span className="mag-blob b1" /><span className="mag-blob b2" /><span className="mag-blob b3" />
         <h2 className="mag-title">
-          <span className="mag-t1">{many ? `${list.length} nuevos` : 'Nuevo'}</span>
-          <span className="mag-t2">{many ? 'Récords' : 'Récord'}</span>
-          <span className="mag-t3">{many ? 'Personales' : 'Personal'}</span>
+          <span className="mag-t1">
+            {tNum && <span className="slam" style={tNum}>{list.length}&nbsp;</span>}
+            <span className="slam" style={t1}>{many ? 'nuevos' : 'Nuevo'}</span>
+          </span>
+          <span className="mag-t2 slam" style={t2}>{many ? 'Récords' : 'Récord'}</span>
+          <span className="mag-t3 slam" style={t3}>{many ? 'Personales' : 'Personal'}</span>
         </h2>
 
-        {many ? (
-          <div className="mag-gainrow">
+        <div className="mag-gainrow slam" style={gainS}>
+          {many ? <>
             <span className="mag-star"><b>×{list.length}</b></span>
             <span className="mag-tape">récords en un<br />solo entreno</span>
-          </div>
-        ) : (
-          <div className="mag-gainrow">
+          </> : <>
             <span className="mag-star"><b>{g.big}</b><small>{g.unit}</small></span>
             <span className="mag-tape">más que tu<br />mejor marca</span>
-          </div>
-        )}
+          </>}
+        </div>
 
-        <p className="mag-hand"><span>{first ? `¡Sigue así, ${first}!` : '¡Sigue así!'}</span></p>
+        <p className="mag-hand slam" style={hand}><span>{first ? `¡Sigue así, ${first}!` : '¡Sigue así!'}</span></p>
 
         {many ? (
-          <div className="mag-box mag-list">
+          <div className="mag-box mag-list slam" style={box}>
             {list.map((r) => {
               const x = gain(r)
               return (
@@ -86,14 +100,13 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
             })}
           </div>
         ) : (
-          <div className="mag-box">
+          <div className="mag-box slam" style={box}>
             <span className="mag-now">{fmtSet({ ...main.now, rir: null })}</span>
             <span className="mag-ex">{main.name}</span>
             <span className="mag-before">Antes: {fmtSet({ ...main.before, rir: null })}</span>
           </div>
         )}
-        <button className="mag-btn press" onClick={onDone}>Ver mi entreno</button>
+        <button className="mag-btn press no-capture" style={btn} onClick={onDone}>Ver mi entreno</button>
       </div>
     </div>, document.body)
 }
-
