@@ -1,12 +1,19 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { writeFileSync } from 'node:fs'
+
+const BUILD = new Date().toISOString()
 
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(BUILD) },
   plugins: [
     react(),
+    // version.json (fuera de la caché) para que la app sepa si hay una versión nueva
+    { name: 'version-json', apply: 'build', closeBundle() { writeFileSync('dist/version.json', JSON.stringify({ build: BUILD })) } },
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'Doryoku 努力',

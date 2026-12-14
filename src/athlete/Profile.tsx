@@ -5,6 +5,7 @@ import { must, supabase, upload, signedUrl, removeMedia } from '../lib/supabase'
 import { loadCustomSound, playBuffer, playImpacts, unlockAudio } from '../lib/sfx'
 import { Avatar, Sheet, Switch } from '../ui/bits'
 import { useToast } from '../ui/Toast'
+import { BUILD } from '../lib/updater'
 
 const PREFS = [['entreno', 'Recordatorio de entreno'], ['mensajes', 'Mensajes'], ['correcciones', 'Correcciones'], ['revisiones', 'Revisiones']] as const
 
@@ -111,6 +112,7 @@ export default function Profile() {
         </div>
       </section>
       <button className="btn white" style={{ color: '#C2410C' }} onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
+      <span className="tiny mute" style={{ textAlign: 'center' }}>Versión del {new Date(BUILD).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
     </Sheet>
   )
 }

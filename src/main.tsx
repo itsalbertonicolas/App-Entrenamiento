@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
+import { startUpdater } from './lib/updater'
 
 // iPhone: al abrir el teclado la pantalla visible se encoge y se desplaza. Ajustamos la app a esa
 // zona visible para que los campos de texto no se descoloquen al escribir.
@@ -16,5 +17,7 @@ if (vv) {
   vv.addEventListener('scroll', fit)
   fit()
 }
+
+startUpdater()
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
