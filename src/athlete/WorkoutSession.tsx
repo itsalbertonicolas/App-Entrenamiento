@@ -5,6 +5,8 @@ import { must, supabase, type CalendarItem, type WorkoutExercise } from '../lib/
 import { useSession } from '../lib/session'
 import { youtubeId } from '../lib/format'
 import { PrBurst } from '../shared/PrBurst'
+import { unlockAudio, loadCustomSound } from '../lib/sfx'
+import { signedUrl } from '../lib/supabase'
 import { Timer, type TimerHandle } from './Timer'
 import { Icon } from '../ui/Icon'
 import { Loading } from '../ui/bits'
@@ -33,6 +35,8 @@ export default function WorkoutSession() {
   const [prs, setPrs] = useState<{ logId: string; list: { name: string; now: SetVal; before: SetVal }[] } | null>(null)
   const history = useExerciseHistory(profile?.id, (exs ?? []).map((e) => e.exercise_id))
   const draftKey = 'entreno-' + itemId
+  const mySound = profile?.notif_prefs?.sonido_record
+  useEffect(() => { void loadCustomSound(typeof mySound === 'string' ? mySound : null, signedUrl) }, [mySound])
 
   useEffect(() => {
     (async () => {
@@ -66,6 +70,7 @@ export default function WorkoutSession() {
 
   async function finish() {
     if (!profile || !item) return
+    unlockAudio() // el sonido del récord necesita este toque en iPhone
     setSaving(true)
     try {
       const log = await must(supabase.from('workout_logs').insert({ athlete_id: profile.id, workout_id: item.workout_id, calendar_item_id: item.id, rating }).select('id').single())

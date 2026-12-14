@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSession } from '../lib/session'
-import { must, supabase, upload } from '../lib/supabase'
+import { must, supabase, upload, signedUrl, removeMedia } from '../lib/supabase'
+import { loadCustomSound, playBuffer, playImpacts, unlockAudio } from '../lib/sfx'
 import { Avatar, Sheet, Switch } from '../ui/bits'
 import { useToast } from '../ui/Toast'
 
@@ -13,12 +14,38 @@ export default function Profile() {
   const toast = useToast()
   const [name, setName] = useState(profile?.full_name ?? '')
   const [pass, setPass] = useState('')
+  const [soundBusy, setSoundBusy] = useState(false)
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied')
   if (!profile) return null
 
-  async function setPref(k: string, v: boolean | number) {
+  const sound = typeof profile.notif_prefs?.sonido_record === 'string' ? profile.notif_prefs.sonido_record : null
+  async function setPref(k: string, v: boolean | number | string | null) {
     await must(supabase.from('profiles').update({ notif_prefs: { ...profile!.notif_prefs, [k]: v } }).eq('id', profile!.id))
     refresh()
+  }
+  async function uploadSound(f?: File) {
+    if (!f) return
+    if (f.size > 3 * 1024 * 1024) return toast('El sonido pesa demasiado (máximo 3 MB)')
+    setSoundBusy(true)
+    try {
+      const ext = (f.name.split('.').pop() || 'mp3').replace(/[^\w]/g, '').toLowerCase()
+      const path = `${profile!.id}/sonido/record-${Date.now()}.${ext}`
+      await upload(path, f)
+      if (!(await loadCustomSound(path, signedUrl))) { await removeMedia(path); return toast('No se ha podido leer ese audio. Prueba con un mp3 o m4a.') }
+      const old = sound
+      await setPref('sonido_record', path)
+      if (old) void removeMedia(old)
+      toast('Sonido guardado')
+    } catch (e) { toast((e as Error).message) } finally { setSoundBusy(false) }
+  }
+  async function testSound() {
+    unlockAudio()
+    const buf = sound ? await loadCustomSound(sound, signedUrl) : null
+    if (buf) playBuffer(buf); else playImpacts([0], 0)
+  }
+  async function removeSound() {
+    if (!sound) return
+    await setPref('sonido_record', null); void removeMedia(sound); await loadCustomSound(null, signedUrl); toast('Vuelves al sonido de Doryoku')
   }
   async function saveName() {
     await must(supabase.from('profiles').update({ full_name: name }).eq('id', profile!.id)); refresh(); toast('Guardado')
@@ -65,6 +92,23 @@ export default function Profile() {
           <div className="list-row between"><span className="small mute">Avisos en el móvil desactivados</span>
             <button className="btn sm" onClick={async () => setPerm(await Notification.requestPermission())}>Activar</button></div>
         )}
+      </section>
+      <section className="card stack" style={{ ['--gap' as string]: '10px' }}>
+        <div className="stack" style={{ ['--gap' as string]: '2px' }}>
+          <strong>Sonido de récord</strong>
+          <span className="small mute">Suena cuando consigues un nuevo récord. Puedes subir el que quieras (mp3 o m4a, máx. 3 MB; suenan los 4 primeros segundos).</span>
+        </div>
+        <div className="list-row between" style={{ padding: 0 }}>
+          <span style={{ fontWeight: 600 }}>{sound ? 'Tu sonido' : 'Sonido de Doryoku'}</span>
+          <button className="btn sm ghost" onClick={testSound}>▶ Probar</button>
+        </div>
+        <div className="row" style={{ ['--gap' as string]: '8px' }}>
+          <label className={'btn sm grow' + (soundBusy ? ' disabled' : '')} style={{ cursor: 'pointer', opacity: soundBusy ? .6 : 1 }}>
+            {soundBusy ? 'Subiendo…' : sound ? 'Cambiar sonido' : 'Subir mi sonido'}
+            <input type="file" accept="audio/*,.mp3,.m4a,.wav,.aac" className="visually-hidden" disabled={soundBusy} onChange={(e) => { void uploadSound(e.target.files?.[0]); e.target.value = '' }} />
+          </label>
+          {sound && <button className="btn sm ghost" onClick={removeSound}>Quitar</button>}
+        </div>
       </section>
       <button className="btn white" style={{ color: '#C2410C' }} onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
     </Sheet>

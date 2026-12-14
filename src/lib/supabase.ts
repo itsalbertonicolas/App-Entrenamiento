@@ -15,7 +15,7 @@ export type Profile = {
   avatar_path: string | null
   status: 'activo' | 'pausado' | 'baja'
   goal: string | null
-  notif_prefs: Record<string, boolean | number>
+  notif_prefs: Record<string, boolean | number | string>
   created_at: string
   ended_at: string | null
 }

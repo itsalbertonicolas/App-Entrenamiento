@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { playImpacts } from '../lib/sfx'
 import { createPortal } from 'react-dom'
 import { toPng } from 'html-to-image'
 import { Icon } from '../ui/Icon'
@@ -39,6 +40,12 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
   const t1 = at(), t2 = at(), t3 = at(), gainS = at(), hand = at(), box = at()
   const btn = { ['--d' as string]: `${0.25 + n * STEP + 0.15}s` }
   const magRef = useRef<HTMLDivElement>(null)
+  const hits = n // número de golpes (fondo + textos)
+  useEffect(() => {
+    // Cada pieza toca la portada a ~38% de su animación: ahí suena el golpe. "RÉCORD" es el golpe grande.
+    const times = Array.from({ length: hits }, (_, i) => 0.25 + i * STEP + (i === 0 ? 0.23 : 0.16))
+    playImpacts(times, 2)
+  }, [hits])
   const [saving, setSaving] = useState(false)
 
   async function saveImage() {
