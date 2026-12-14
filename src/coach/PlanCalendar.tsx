@@ -264,9 +264,12 @@ function TaskDetail({ item, label, onChange, onDeleted }: { item: Item; label: (
       {item.kind === 'workout' && (item.done_at ? <DoneWorkout item={item} /> : <WorkoutQuick item={item} />)}
       {item.kind !== 'workout' && <TaskEdit item={item} label={label} onChange={onChange} />}
       {!(item.kind === 'message' && item.done_at) && (ask
-        ? <div className="row pop" style={{ ['--gap' as string]: '8px' }}>
-            <button className="btn grow" style={{ background: '#DC2626' }} onClick={remove}>Sí, eliminar</button>
-            <button className="btn ghost grow" onClick={() => setAsk(false)}>Cancelar</button>
+        ? <div className="stack pop" style={{ ['--gap' as string]: '8px' }}>
+            {item.kind === 'workout' && item.done_at && <span className="small" style={{ color: '#B91C1C', textAlign: 'center' }}>También se borrarán los pesos, series y notas que se registraron en este entreno, y dejarán de contar para el historial y los récords.</span>}
+            <div className="row" style={{ ['--gap' as string]: '8px' }}>
+              <button className="btn grow" style={{ background: '#DC2626' }} onClick={remove}>Sí, eliminar</button>
+              <button className="btn ghost grow" onClick={() => setAsk(false)}>Cancelar</button>
+            </div>
           </div>
         : <button className="row small" style={{ color: '#DC2626', fontWeight: 600, alignSelf: 'center', ['--gap' as string]: '6px' }} onClick={() => setAsk(true)}><Icon name="trash" size={16} /> Eliminar tarea de este día</button>)}
     </div>
