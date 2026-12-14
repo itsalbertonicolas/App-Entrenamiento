@@ -262,28 +262,28 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 @keyframes prbP { 0% { opacity: 1; transform: translate(0,0) scale(.4) } 70% { opacity: 1 } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1) rotate(220deg) } }
 /* 3. Portada de revista */
 .mag { position: relative; width: 100%; max-width: 360px; flex-shrink: 0; padding: 16px 18px 18px; border-radius: 4px; color: #fff; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; overflow: hidden; isolation: isolate;
-  background: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1.4px) 0 0 / 6px 6px, linear-gradient(160deg, #1D4ED8, #1E1B4B 70%);
+  background: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1.4px) 0 0 / 6px 6px, linear-gradient(160deg, #2563EB, #1E3A8A 55%, #0B1120);
   box-shadow: 0 30px 80px -20px rgba(0,0,0,.8); animation: magIn .75s 2.05s cubic-bezier(.2,1.25,.35,1) both }
 @keyframes magIn { 0% { transform: scale(.1) rotate(-14deg); opacity: 0 } 60% { opacity: 1 } 100% { transform: rotate(-1.5deg); opacity: 1 } }
 .mag > * { animation: fade .4s both; animation-delay: 2.45s }
 .mag-blob { position: absolute; z-index: -1; pointer-events: none }
-.mag-blob.b1 { width: 220px; height: 70px; background: #FF3D7F; top: 118px; left: -40px; transform: rotate(-12deg) }
-.mag-blob.b2 { width: 130px; height: 130px; border-radius: 50%; background: #22D3EE; opacity: .9; top: -40px; right: -46px }
-.mag-blob.b3 { width: 260px; height: 36px; background: #A3E635; bottom: 120px; right: -60px; transform: rotate(8deg); opacity: .85 }
-.mag-date { align-self: flex-end; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #0B1330; background: #fff; padding: 3px 8px; transform: rotate(3deg) }
+.mag-blob.b1 { width: 220px; height: 70px; background: #0B1120; top: 118px; left: -40px; transform: rotate(-12deg) }
+.mag-blob.b2 { width: 130px; height: 130px; border-radius: 50%; background: #60A5FA; opacity: .9; top: -40px; right: -46px }
+.mag-blob.b3 { width: 260px; height: 36px; background: #FACC15; bottom: 120px; right: -60px; transform: rotate(8deg); opacity: .85 }
+.mag-date { align-self: flex-end; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #0B1120; background: #FACC15; padding: 3px 8px; transform: rotate(3deg) }
 .mag-title { display: flex; flex-direction: column; align-items: center; font-family: 'Anton', Impact, sans-serif; font-weight: 400; text-transform: uppercase; line-height: .9; margin: 4px 0 2px }
 .mag-t1 { font-size: 46px; color: #fff; transform: rotate(-5deg) translateX(-34px); letter-spacing: .02em }
-.mag-t2 { font-size: 86px; color: #FACC15; text-shadow: 5px 5px 0 #FF3D7F, 9px 9px 0 #0B1330; transform: rotate(2deg); letter-spacing: .01em; margin-top: 20px }
-.mag-t3 { font-size: 26px; letter-spacing: .32em; color: #22D3EE; background: #0B1330; padding: 4px 6px 4px 14px; transform: rotate(-3deg) translateX(30px); margin-top: 6px }
+.mag-t2 { font-size: 86px; color: #FACC15; text-shadow: 5px 5px 0 #0B1120, 9px 9px 0 #fff; transform: rotate(2deg); letter-spacing: .01em; margin-top: 20px }
+.mag-t3 { font-size: 26px; letter-spacing: .32em; color: #fff; background: #0B1120; padding: 4px 6px 4px 14px; transform: rotate(-3deg) translateX(30px); margin-top: 6px }
 .mag-gainrow { position: relative; display: flex; align-items: center; justify-content: center; gap: 0; margin: 4px 0 0 }
 .mag-star { width: 124px; height: 124px; display: flex; align-items: baseline; justify-content: center; padding-top: 34px; background: #FACC15; color: #0B1330; font-family: 'Anton', Impact, sans-serif; transform: rotate(-10deg);
   clip-path: polygon(50% 0%, 61% 12%, 77% 6%, 80% 22%, 96% 25%, 90% 40%, 100% 52%, 88% 62%, 92% 78%, 76% 80%, 70% 96%, 56% 88%, 44% 100%, 36% 86%, 20% 92%, 18% 76%, 3% 70%, 10% 56%, 0% 44%, 12% 34%, 6% 18%, 23% 16%, 28% 2%, 42% 10%) }
 .mag-star b { font-size: 50px; font-weight: 400; line-height: 1 }
 .mag-star small { font-size: 22px; margin-left: 2px }
-.mag-tape { margin-left: -14px; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 1.15; text-align: left; color: #0B1330; background: #A3E635; padding: 7px 10px; transform: rotate(6deg); box-shadow: 3px 3px 0 #0B1330 }
+.mag-tape { margin-left: -14px; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 1.15; text-align: left; color: #0B1120; background: #fff; padding: 7px 10px; transform: rotate(6deg); box-shadow: 3px 3px 0 #0B1120 }
 .mag-hand { font-family: 'Permanent Marker', cursive; font-size: 27px; line-height: 1.2; color: #fff; transform: rotate(-3deg); margin: 4px 0 8px }
-.mag-hand span { padding: 0 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; background: linear-gradient(transparent 60%, rgba(255,61,127,.9) 60%, rgba(255,61,127,.9) 92%, transparent 92%) }
-.mag-box { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; background: #fff; color: #0B1330; padding: 12px 10px 10px; transform: rotate(1.5deg); box-shadow: 5px 5px 0 #FF3D7F }
+.mag-hand span { padding: 0 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; background: linear-gradient(transparent 60%, #0B1120 60%, #0B1120 92%, transparent 92%) }
+.mag-box { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; background: #fff; color: #0B1330; padding: 12px 10px 10px; transform: rotate(1.5deg); box-shadow: 5px 5px 0 #FACC15 }
 .mag-now { font-family: 'Anton', Impact, sans-serif; font-size: 30px; letter-spacing: .02em }
 .mag-ex { font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #1D4ED8 }
 .mag-before { font-size: 13px; color: #64748B; border-top: 2px dashed #CBD5E1; padding-top: 5px; margin-top: 4px }
