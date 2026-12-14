@@ -3,6 +3,7 @@ const P: Record<string, string> = {
   calendar: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
   trend: 'M3 17l6-6 4 4 8-8M14 7h7v7',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  share: 'M12 15V4M8 8l4-4 4 4M6 12H5v8h14v-8h-1',
   chart: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   chat: 'M4 5h16v11H9l-5 4z',
   play: 'M8 5v14l11-7z',

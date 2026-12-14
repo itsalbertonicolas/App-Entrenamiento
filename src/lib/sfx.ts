@@ -5,6 +5,7 @@
  */
 let ctx: AudioContext | null = null
 
+export function getAudio() { return audio() }
 function audio() {
   if (!ctx) ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
   return ctx
@@ -86,13 +87,14 @@ function thump(c: AudioContext, out: AudioNode, t: number, big: boolean) {
 }
 
 /** Programa los golpes. `times` en segundos desde ahora; `bigAt` = índice del gran golpe. */
-export function playImpacts(times: number[], bigAt: number) {
+export function playImpacts(times: number[], bigAt: number, extra?: AudioNode) {
   try {
     const c = audio()
     if (c.state === 'suspended') void c.resume()
     const comp = c.createDynamicsCompressor()
     const master = c.createGain(); master.gain.value = 0.9
     comp.connect(master).connect(c.destination)
+    if (extra) master.connect(extra)
     const t0 = c.currentTime + 0.02
     if (custom) {
       // Sonido propio en cada aparición: cada golpe corta el anterior para que no se amontonen

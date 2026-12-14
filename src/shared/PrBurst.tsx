@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { playImpacts } from '../lib/sfx'
+import { playImpacts, unlockAudio } from '../lib/sfx'
 import { createPortal } from 'react-dom'
-import { toPng } from 'html-to-image'
+import { recordPrVideo } from './prVideo'
 import { Icon } from '../ui/Icon'
 import { fmtSet, type SetVal } from '../lib/training'
 import '@fontsource/anton/latin-400.css'
@@ -41,35 +41,37 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
   const btn = { ['--d' as string]: `${0.25 + n * STEP + 0.15}s` }
   const magRef = useRef<HTMLDivElement>(null)
   const hits = n // número de golpes (fondo + textos)
-  useEffect(() => {
-    // Cada pieza toca la portada a ~38% de su animación: ahí suena el golpe. "RÉCORD" es el golpe grande.
-    const times = Array.from({ length: hits }, (_, i) => 0.25 + i * STEP + (i === 0 ? 0.23 : 0.16))
-    playImpacts(times, 2)
-  }, [hits])
-  const [saving, setSaving] = useState(false)
+  // Cada pieza toca la portada a ~38% de su animación: ahí suena el golpe. "RÉCORD" es el golpe grande.
+  const soundTimes = Array.from({ length: hits }, (_, i) => 0.25 + i * STEP + (i === 0 ? 0.24 : 0.16))
+  useEffect(() => { playImpacts(soundTimes, 2) }, [hits]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function saveImage() {
+  const [vid, setVid] = useState<{ pct: number } | { file: File; url: string } | { error: string } | null>(null)
+  async function makeVideo() {
     const el = magRef.current
-    if (!el || saving) return
-    setSaving(true)
+    if (!el || vid) return
+    unlockAudio()
+    setVid({ pct: 0 })
     try {
-      const opts = { pixelRatio: 3, cacheBust: true, filter: (node: HTMLElement) => !node.classList?.contains('no-capture'), style: { transform: 'none' } }
-      await toPng(el, opts) // la primera pasada carga las fuentes en iPhone
-      const url = await toPng(el, opts)
-      const blob = await (await fetch(url)).blob()
-      const file = new File([blob], 'nuevo-record.png', { type: 'image/png' })
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file] }).catch(() => {})
-      } else {
-        const a = document.createElement('a'); a.href = url; a.download = 'nuevo-record.png'; a.click()
-      }
-    } finally { setSaving(false) }
+      const file = await recordPrVideo(el, { start: 0.25, step: STEP, pieceDur: 0.42, bgDur: 0.6 }, { times: soundTimes, bigAt: 2 }, (pct) => setVid({ pct }))
+      setVid({ file, url: URL.createObjectURL(file) })
+    } catch (e) {
+      console.error(e)
+      setVid({ error: 'No se ha podido crear el vídeo en este dispositivo.' })
+    }
   }
+  async function share(file: File, url: string) {
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file] }).catch(() => {})
+    } else {
+      const a = document.createElement('a'); a.href = url; a.download = file.name; a.click()
+    }
+  }
+  function closeVid() { if (vid && 'url' in vid) URL.revokeObjectURL(vid.url); setVid(null) }
 
   return createPortal(
     <div className="prb" role="dialog" aria-label="Nuevo récord personal">
       <div ref={magRef} className={'mag' + (list.length >= 4 ? ' compact' : '')} style={bg}>
-        <button className="mag-save press no-capture" style={btn} onClick={saveImage} disabled={saving}><Icon name="download" size={15} stroke={2.4} /> {saving ? 'Preparando…' : 'Guardar imagen'}</button>
+        <button className="mag-save press no-capture" style={btn} onClick={makeVideo}><Icon name="share" size={15} stroke={2.4} /> Compartir</button>
         <span className="mag-date">{today}</span>
         <span className="mag-blob b1" /><span className="mag-blob b2" /><span className="mag-blob b3" />
         <h2 className="mag-title">
@@ -111,5 +113,30 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
         )}
         <button className="mag-btn press no-capture" style={btn} onClick={onDone}>Ver mi entreno</button>
       </div>
+      {vid && (
+        <div className="vid-sheet" role="dialog" aria-label="Compartir vídeo">
+          {'pct' in vid && (
+            <div className="vid-wait">
+              <span className="vid-spin" />
+              <strong>Creando tu vídeo… {vid.pct}%</strong>
+              <span className="small" style={{ opacity: .7 }}>Tarda unos segundos. No cierres la app.</span>
+            </div>
+          )}
+          {'error' in vid && (
+            <div className="vid-wait">
+              <strong>{vid.error}</strong>
+              <button className="mag-btn" onClick={closeVid}>Volver</button>
+            </div>
+          )}
+          {'file' in vid && (
+            <div className="vid-ready">
+              <video src={vid.url} autoPlay loop muted playsInline />
+              <button className="vid-share press" onClick={() => share(vid.file, vid.url)}><Icon name="share" size={18} stroke={2.4} /> Compartir en Instagram</button>
+              <span className="small" style={{ opacity: .7, textAlign: 'center' }}>Se abrirá el menú de compartir. Elige Instagram (historia o publicación) o "Guardar vídeo".</span>
+              <button className="vid-close" onClick={closeVid}>Cerrar</button>
+            </div>
+          )}
+        </div>
+      )}
     </div>, document.body)
 }
