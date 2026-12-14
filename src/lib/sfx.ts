@@ -94,11 +94,20 @@ export function playImpacts(times: number[], bigAt: number) {
     const master = c.createGain(); master.gain.value = 0.9
     comp.connect(master).connect(c.destination)
     const t0 = c.currentTime + 0.02
-    times.forEach((s, i) => {
-      // Con sonido propio: en el golpe grande suena ese sonido (más un golpe normal debajo)
-      const big = i === bigAt
-      thump(c, comp, t0 + s, big && !custom)
-      if (big && custom) playBuffer(custom.buf, t0 + s - c.currentTime)
-    })
+    if (custom) {
+      // Sonido propio en cada aparición: cada golpe corta el anterior para que no se amontonen
+      const buf = custom.buf
+      times.forEach((s, i) => {
+        const start = t0 + s
+        const end = Math.min(start + Math.min(buf.duration, 4), i + 1 < times.length ? t0 + times[i + 1]! : Infinity)
+        const src = c.createBufferSource(), g = c.createGain()
+        src.buffer = buf; src.connect(g).connect(comp)
+        g.gain.setValueAtTime(1, Math.max(start, end - 0.04))
+        g.gain.linearRampToValueAtTime(0, end)
+        src.start(start); src.stop(end)
+      })
+    } else {
+      times.forEach((s, i) => thump(c, comp, t0 + s, i === bigAt))
+    }
   } catch { /* sin audio */ }
 }
