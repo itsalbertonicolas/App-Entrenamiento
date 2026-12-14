@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { playImpacts, unlockAudio } from '../lib/sfx'
+import { playImpacts } from '../lib/sfx'
 import { createPortal } from 'react-dom'
-import { recordPrVideo } from './prVideo'
+import { toPng } from 'html-to-image'
 import { Icon } from '../ui/Icon'
 import { fmtSet, type SetVal } from '../lib/training'
 import '@fontsource/anton/latin-400.css'
@@ -45,47 +45,64 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
   const soundTimes = Array.from({ length: hits }, (_, i) => 0.25 + i * STEP + (i === 0 ? 0.24 : 0.16))
   useEffect(() => { playImpacts(soundTimes, 2) }, [hits]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [vid, setVid] = useState<{ pct: number } | { file: File; url: string } | { error: string } | null>(null)
-  async function makeVideo() {
+  // La foto se prepara sola al terminar la animación, para que "Compartir" abra el menú al momento
+  const photo = useRef<Promise<File | null> | null>(null)
+  const makePhoto = () => {
+    if (photo.current) return photo.current
     const el = magRef.current
-    if (!el || vid) return
-    unlockAudio()
-    setVid({ pct: 0 })
-    try {
-      const file = await recordPrVideo(el, { start: 0.25, step: STEP, pieceDur: 0.42, bgDur: 0.6 }, { times: soundTimes, bigAt: 2 }, (pct) => setVid({ pct }))
-      setVid({ file, url: URL.createObjectURL(file) })
-    } catch (e) {
-      console.error(e)
-      setVid({ error: 'No se ha podido crear el vídeo en este dispositivo.' })
-    }
+    if (!el) return Promise.resolve(null)
+    const opts = { pixelRatio: Math.min(3, 1080 / el.offsetWidth), cacheBust: true, filter: (node: HTMLElement) => !node.classList?.contains('no-capture') }
+    photo.current = (async () => {
+      try {
+        await toPng(el, opts) // primera pasada: carga las fuentes (iPhone)
+        const url = await toPng(el, opts)
+        const blob = await (await fetch(url)).blob()
+        return new File([blob], 'nuevo-record.png', { type: 'image/png' })
+      } catch { photo.current = null; return null }
+    })()
+    return photo.current
   }
-  async function share(file: File, url: string) {
+  useEffect(() => {
+    const t = setTimeout(() => void makePhoto(), (0.25 + n * STEP + 0.9) * 1000)
+    return () => clearTimeout(t)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const [ready, setReady] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+  async function sharePhoto(file: File) {
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file] }).catch(() => {})
     } else {
-      const a = document.createElement('a'); a.href = url; a.download = file.name; a.click()
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click()
     }
   }
-  function closeVid() { if (vid && 'url' in vid) URL.revokeObjectURL(vid.url); setVid(null) }
+  async function onShare() {
+    if (busy) return
+    setBusy(true)
+    const file = await makePhoto()
+    setBusy(false)
+    if (!file) return
+    // Si la foto ya estaba lista se comparte directo; si no, el iPhone pide un segundo toque
+    try { await sharePhoto(file) } catch { setReady(file) }
+  }
 
   return createPortal(
     <div className="prb" role="dialog" aria-label="Nuevo récord personal">
       <div ref={magRef} className={'mag' + (list.length >= 4 ? ' compact' : '')} style={bg}>
-        <button className="mag-save press no-capture" style={btn} onClick={makeVideo}><Icon name="share" size={15} stroke={2.4} /> Compartir</button>
+        <button className="mag-save press no-capture" style={btn} onClick={onShare} disabled={busy}><Icon name="share" size={15} stroke={2.4} /> {busy ? 'Preparando…' : 'Compartir'}</button>
         <span className="mag-date">{today}</span>
         <span className="mag-blob b1" /><span className="mag-blob b2" /><span className="mag-blob b3" />
         <h2 className="mag-title">
-          <span className="mag-t1"><span className="slam" style={t1}>{many ? `${list.length} nuevos` : 'Nuevo'}</span></span>
-          <span className="mag-t2 slam" style={t2}>{many ? 'Récords' : 'Récord'}</span>
+          <span className="mag-t1"><span className="slam relief" style={t1} data-text={many ? `${list.length} nuevos` : 'Nuevo'}>{many ? `${list.length} nuevos` : 'Nuevo'}</span></span>
+          <span className="mag-t2 slam relief" style={t2} data-text={many ? 'Récords' : 'Récord'}>{many ? 'Récords' : 'Récord'}</span>
           <span className="mag-t3 slam" style={t3}>{many ? 'Personales' : 'Personal'}</span>
         </h2>
 
         <div className="mag-gainrow slam" style={gainS}>
           {many ? <>
-            <span className="mag-star-wrap"><span className="mag-star"><b>×{list.length}</b></span>
+            <span className="mag-star-wrap"><span className="mag-star mag-star-sh" aria-hidden="true" /><span className="mag-star"><b>×{list.length}</b></span>
             </span><span className="mag-tape">récords en un<br />solo entreno</span>
           </> : <>
-            <span className="mag-star-wrap"><span className="mag-star"><b>{g.big}</b><small>{g.unit}</small></span>
+            <span className="mag-star-wrap"><span className="mag-star mag-star-sh" aria-hidden="true" /><span className="mag-star"><b>{g.big}</b><small>{g.unit}</small></span>
             </span><span className="mag-tape">más que tu<br />mejor marca</span>
           </>}
         </div>
@@ -113,29 +130,12 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
         )}
         <button className="mag-btn press no-capture" style={btn} onClick={onDone}>Ver mi entreno</button>
       </div>
-      {vid && (
-        <div className="vid-sheet" role="dialog" aria-label="Compartir vídeo">
-          {'pct' in vid && (
-            <div className="vid-wait">
-              <span className="vid-spin" />
-              <strong>Creando tu vídeo… {vid.pct}%</strong>
-              <span className="small" style={{ opacity: .7 }}>Tarda unos segundos. No cierres la app.</span>
-            </div>
-          )}
-          {'error' in vid && (
-            <div className="vid-wait">
-              <strong>{vid.error}</strong>
-              <button className="mag-btn" onClick={closeVid}>Volver</button>
-            </div>
-          )}
-          {'file' in vid && (
-            <div className="vid-ready">
-              <video src={vid.url} autoPlay loop muted playsInline />
-              <button className="vid-share press" onClick={() => share(vid.file, vid.url)}><Icon name="share" size={18} stroke={2.4} /> Compartir en Instagram</button>
-              <span className="small" style={{ opacity: .7, textAlign: 'center' }}>Se abrirá el menú de compartir. Elige Instagram (historia o publicación) o "Guardar vídeo".</span>
-              <button className="vid-close" onClick={closeVid}>Cerrar</button>
-            </div>
-          )}
+      {ready && (
+        <div className="vid-sheet" role="dialog" aria-label="Compartir foto">
+          <div className="vid-ready">
+            <button className="vid-share press" onClick={() => { void sharePhoto(ready); setReady(null) }}><Icon name="share" size={18} stroke={2.4} /> Compartir foto</button>
+            <button className="vid-close" onClick={() => setReady(null)}>Cancelar</button>
+          </div>
         </div>
       )}
     </div>, document.body)
