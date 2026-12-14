@@ -1,6 +1,7 @@
 const P: Record<string, string> = {
   home: 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z',
   calendar: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
+  trend: 'M3 17l6-6 4 4 8-8M14 7h7v7',
   chart: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   chat: 'M4 5h16v11H9l-5 4z',
   play: 'M8 5v14l11-7z',
