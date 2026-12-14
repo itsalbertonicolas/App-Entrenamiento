@@ -261,41 +261,35 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .prb-p { margin: -4px; opacity: 0; animation: prbP 1.3s cubic-bezier(.12,.7,.3,1) both }
 @keyframes prbP { 0% { opacity: 1; transform: translate(0,0) scale(.4) } 70% { opacity: 1 } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1) rotate(220deg) } }
 /* 3. Portada de revista */
-.mag { position: relative; width: 100%; max-width: 360px; flex-shrink: 0; padding: 18px 20px 20px; border-radius: 6px; color: #F8FAFC; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px;
-  background:
-    linear-gradient(90deg, transparent 49.6%, rgba(255,255,255,.05) 50%, rgba(0,0,0,.18) 50.4%, transparent 51%),
-    linear-gradient(0deg, transparent 49.6%, rgba(255,255,255,.04) 50%, rgba(0,0,0,.15) 50.4%, transparent 51%),
-    radial-gradient(rgba(255,255,255,.05) 1px, transparent 1.4px) 0 0 / 5px 5px,
-    radial-gradient(120% 80% at 50% 0%, #1E3A8A, #172554 55%, #0B1330);
-  box-shadow: 0 30px 80px -20px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.06) inset;
-  animation: magIn .75s 2.05s cubic-bezier(.2,1.25,.35,1) both }
+.mag { position: relative; width: 100%; max-width: 360px; flex-shrink: 0; padding: 16px 18px 18px; border-radius: 4px; color: #fff; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; overflow: hidden; isolation: isolate;
+  background: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1.4px) 0 0 / 6px 6px, linear-gradient(160deg, #1D4ED8, #1E1B4B 70%);
+  box-shadow: 0 30px 80px -20px rgba(0,0,0,.8); animation: magIn .75s 2.05s cubic-bezier(.2,1.25,.35,1) both }
 @keyframes magIn { 0% { transform: scale(.1) rotate(-14deg); opacity: 0 } 60% { opacity: 1 } 100% { transform: rotate(-1.5deg); opacity: 1 } }
 .mag > * { animation: fade .4s both; animation-delay: 2.45s }
-.mag-top { width: 100%; display: flex; justify-content: space-between; align-items: baseline; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; opacity: .75; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.18) }
-.mag-brand { font-weight: 900; font-size: 13px; letter-spacing: .2em; opacity: 1 }
-.mag-brand span { color: #FACC15; letter-spacing: 0; margin-left: 2px }
-.mag-title { display: flex; flex-direction: column; line-height: .86; margin-top: 12px; text-transform: uppercase; letter-spacing: -.035em }
-.mag-title span { font-size: 46px; font-weight: 900; color: #F8FAFC }
-.mag-title b { font-size: 60px; font-weight: 900; color: #FACC15; text-shadow: 0 3px 0 #B45309 }
-.mag-sub { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 19px; font-weight: 800; letter-spacing: .28em; text-transform: uppercase }
-.mag-rule { display: flex; align-items: center; gap: 8px; color: #FACC15; width: 60%; font-size: 13px }
-.mag-rule i { flex: 1; height: 1.5px; background: #FACC15 }
-.mag-stamp { position: relative; width: 142px; height: 142px; margin: 12px 0 4px; border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 2px;
-  background: #F8FAFC; color: #0B1330; box-shadow: 0 0 0 6px #0B1330, 0 0 0 9px #FACC15, 0 18px 30px -10px rgba(0,0,0,.6); transform: rotate(-6deg) }
-.mag > .mag-stamp { animation: magStamp .5s 2.55s cubic-bezier(.2,1.8,.4,1) both }
-@keyframes magStamp { from { transform: scale(2) rotate(10deg); opacity: 0 } to { transform: rotate(-6deg); opacity: 1 } }
-.mag-dots { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(rgba(11,19,48,.16) 1.2px, transparent 1.6px) 0 0 / 7px 7px; -webkit-mask: radial-gradient(closest-side, transparent 55%, #000); mask: radial-gradient(closest-side, transparent 55%, #000) }
-.mag-gain { position: relative; display: flex; align-items: baseline; gap: 3px; line-height: 1 }
-.mag-gain b { font-size: 46px; font-weight: 900; letter-spacing: -.04em }
-.mag-gain small { font-size: 20px; font-weight: 800 }
-.mag-stamp-txt { position: relative; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #B45309; line-height: 1.2 }
-.mag-line { font-size: 15px; font-style: italic; opacity: .85; margin: 6px 0 4px }
-.mag-box { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; border: 1.5px solid rgba(255,255,255,.5); border-radius: 12px; padding: 12px 10px 10px; margin-top: 4px }
-.mag-now { font-size: 27px; font-weight: 900; color: #FACC15 }
-.mag-ex { font-size: 16px; font-style: italic; opacity: .9; text-transform: lowercase }
-.mag-box i { width: 80%; height: 1px; background: rgba(255,255,255,.25); margin: 6px 0 2px }
-.mag-before { font-size: 13px; opacity: .7 }
-.mag-more { display: flex; flex-direction: column; gap: 3px; font-size: 13px; opacity: .85; margin-top: 6px }
-.mag-btn { width: 100%; height: 50px; margin-top: 12px; border-radius: 14px; background: #FACC15; color: #0B1330; font-weight: 800; font-size: 16px }
+.mag-blob { position: absolute; z-index: -1; pointer-events: none }
+.mag-blob.b1 { width: 220px; height: 70px; background: #FF3D7F; top: 118px; left: -40px; transform: rotate(-12deg) }
+.mag-blob.b2 { width: 130px; height: 130px; border-radius: 50%; background: #22D3EE; opacity: .9; top: -40px; right: -46px }
+.mag-blob.b3 { width: 260px; height: 36px; background: #A3E635; bottom: 120px; right: -60px; transform: rotate(8deg); opacity: .85 }
+.mag-date { align-self: flex-end; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #0B1330; background: #fff; padding: 3px 8px; transform: rotate(3deg) }
+.mag-title { display: flex; flex-direction: column; align-items: center; font-family: 'Anton', Impact, sans-serif; font-weight: 400; text-transform: uppercase; line-height: .9; margin: 4px 0 2px }
+.mag-t1 { font-size: 46px; color: #fff; transform: rotate(-5deg) translateX(-34px); letter-spacing: .02em }
+.mag-t2 { font-size: 86px; color: #FACC15; text-shadow: 5px 5px 0 #FF3D7F, 9px 9px 0 #0B1330; transform: rotate(2deg); letter-spacing: .01em; margin-top: 20px }
+.mag-t3 { font-size: 26px; letter-spacing: .32em; color: #22D3EE; background: #0B1330; padding: 4px 6px 4px 14px; transform: rotate(-3deg) translateX(30px); margin-top: 6px }
+.mag-gainrow { position: relative; display: flex; align-items: center; justify-content: center; gap: 0; margin: 4px 0 0 }
+.mag-star { width: 124px; height: 124px; display: flex; align-items: baseline; justify-content: center; padding-top: 34px; background: #FACC15; color: #0B1330; font-family: 'Anton', Impact, sans-serif; transform: rotate(-10deg);
+  clip-path: polygon(50% 0%, 61% 12%, 77% 6%, 80% 22%, 96% 25%, 90% 40%, 100% 52%, 88% 62%, 92% 78%, 76% 80%, 70% 96%, 56% 88%, 44% 100%, 36% 86%, 20% 92%, 18% 76%, 3% 70%, 10% 56%, 0% 44%, 12% 34%, 6% 18%, 23% 16%, 28% 2%, 42% 10%) }
+.mag-star b { font-size: 50px; font-weight: 400; line-height: 1 }
+.mag-star small { font-size: 22px; margin-left: 2px }
+.mag-tape { margin-left: -14px; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 1.15; text-align: left; color: #0B1330; background: #A3E635; padding: 7px 10px; transform: rotate(6deg); box-shadow: 3px 3px 0 #0B1330 }
+.mag-hand { font-family: 'Permanent Marker', cursive; font-size: 27px; line-height: 1.2; color: #fff; transform: rotate(-3deg); margin: 4px 0 8px }
+.mag-hand span { padding: 0 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; background: linear-gradient(transparent 60%, rgba(255,61,127,.9) 60%, rgba(255,61,127,.9) 92%, transparent 92%) }
+.mag-box { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; background: #fff; color: #0B1330; padding: 12px 10px 10px; transform: rotate(1.5deg); box-shadow: 5px 5px 0 #FF3D7F }
+.mag-now { font-family: 'Anton', Impact, sans-serif; font-size: 30px; letter-spacing: .02em }
+.mag-ex { font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #1D4ED8 }
+.mag-before { font-size: 13px; color: #64748B; border-top: 2px dashed #CBD5E1; padding-top: 5px; margin-top: 4px }
+.mag-more { display: flex; flex-direction: column; gap: 3px; font-size: 13px; opacity: .9; margin-top: 8px }
+.mag-btn { width: 100%; height: 50px; margin-top: 14px; border-radius: 12px; background: #FACC15; color: #0B1330; font-weight: 800; font-size: 16px; box-shadow: 0 4px 0 #B45309 }
 .mag > .mag-btn { animation-delay: 2.8s }
+.mag > .mag-gainrow { animation: magStamp .5s 2.55s cubic-bezier(.2,1.8,.4,1) both }
+@keyframes magStamp { from { transform: scale(2) rotate(10deg); opacity: 0 } to { transform: none; opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .prb *, .prb { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important } }

@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { fmtSet, type SetVal } from '../lib/training'
+import '@fontsource/anton/latin-400.css'
+import '@fontsource/permanent-marker/latin-400.css'
 
 type Rec = { name: string; now: SetVal; before: SetVal }
 
@@ -48,28 +50,24 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
       </div>
 
       <div className="mag">
-        <div className="mag-top">
-          <span className="mag-brand">DORYOKU <span>努力</span></span>
-          <span>Edición récord · {today}</span>
-        </div>
-        <h2 className="mag-title"><span>Nuevo</span><b>Récord</b></h2>
-        <div className="mag-sub">
-          <Laurel /> <span>Personal</span> <Laurel flip />
-        </div>
-        <div className="mag-rule"><i /><span>✦</span><i /></div>
+        <span className="mag-date">{today}</span>
+        <span className="mag-blob b1" /><span className="mag-blob b2" /><span className="mag-blob b3" />
+        <h2 className="mag-title">
+          <span className="mag-t1">Nuevo</span>
+          <span className="mag-t2">Récord</span>
+          <span className="mag-t3">Personal</span>
+        </h2>
 
-        <div className="mag-stamp">
-          <span className="mag-dots" />
-          <span className="mag-gain"><b className="num">{g.big}</b><small>{g.unit}</small></span>
-          <span className="mag-stamp-txt">Más que tu<br />mejor marca</span>
+        <div className="mag-gainrow">
+          <span className="mag-star"><b>{g.big}</b><small>{g.unit}</small></span>
+          <span className="mag-tape">más que tu<br />mejor marca</span>
         </div>
 
-        {first && <p className="mag-line">«{first} lo ha vuelto a hacer»</p>}
+        {first ? <p className="mag-hand"><span>{phrase(first, main.name)}</span></p> : <p className="mag-hand"><span>¡Sigues mejorando!</span></p>}
 
         <div className="mag-box">
-          <span className="mag-now num">{fmtSet({ ...main.now, rir: null })}</span>
+          <span className="mag-now">{fmtSet({ ...main.now, rir: null })}</span>
           <span className="mag-ex">{main.name}</span>
-          <i />
           <span className="mag-before">Antes: {fmtSet({ ...main.before, rir: null })}</span>
         </div>
         {list.length > 1 && (
@@ -82,13 +80,14 @@ export function PrBurst({ list, athlete, onDone }: { list: Rec[]; athlete?: stri
     </div>, document.body)
 }
 
-function Laurel({ flip }: { flip?: boolean }) {
-  return (
-    <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true" style={{ transform: flip ? 'scaleX(-1)' : undefined }}>
-      <path d="M30 36 C16 32 8 22 10 6" fill="none" stroke="#FACC15" strokeWidth="2" strokeLinecap="round" />
-      {[[11, 10, -40], [12, 17, -30], [15, 23, -20], [19, 28, -5], [24, 32, 10]].map(([x, y, r], i) => (
-        <ellipse key={i} cx={x} cy={y} rx="2.6" ry="5.5" fill="#FACC15" transform={`rotate(${r} ${x} ${y}) translate(-4 0)`} />
-      ))}
-    </svg>
-  )
+const PHRASES = [
+  (n: string) => `¡${n}, lo has vuelto a conseguir!`,
+  (n: string) => `${n}, sigues mejorando. ¡A por más!`,
+  (n: string) => `¡Imparable, ${n}!`,
+  (n: string) => `${n}, el esfuerzo da frutos.`,
+  (n: string) => `¡Eres más fuerte que ayer, ${n}!`,
+]
+function phrase(name: string, seed: string) {
+  const i = [...(name + seed + new Date().getDate())].reduce((a, c) => a + c.charCodeAt(0), 0) % PHRASES.length
+  return PHRASES[i]!(name)
 }
