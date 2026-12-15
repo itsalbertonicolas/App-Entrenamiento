@@ -112,7 +112,7 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
   .coach { flex-direction: column }
   .coach-side { display: none }
   .coach-main { padding: 18px 18px 28px }
-  .coach-tabs { display: grid; --tabs: 5 }
+  .coach-tabs { display: grid; --tabs: 6 }
   .hide-mobile { display: none !important }
 }
 @media (min-width: 861px) { .hide-desktop { display: none !important } }

@@ -35,7 +35,7 @@ export async function must<T>(p: PromiseLike<{ data: T; error: { message: string
 }
 
 // ARCHIVOS (fotos, audios, vídeos): se guardan en Cloudflare R2 a través de /api (ver carpeta functions/).
-async function authHeaders(): Promise<Record<string, string>> {
+export async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession()
   return data.session ? { authorization: `Bearer ${data.session.access_token}` } : {}
 }

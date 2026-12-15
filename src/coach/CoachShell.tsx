@@ -24,7 +24,7 @@ function usePendingCorrections() {
 }
 
 export const COACH_LINKS = [
-  ['', 'Panel', 'grid'], ['clientes', 'Clientes', 'users'], ['correcciones', 'Correcciones', 'edit'], ['programas', 'Programas', 'calendar'],
+  ['', 'Panel', 'grid'], ['experto', 'Experto', 'chat'], ['clientes', 'Clientes', 'users'], ['correcciones', 'Correcciones', 'edit'], ['programas', 'Programas', 'calendar'],
   ['entrenamientos', 'Entrenamientos', 'dumbbell'], ['ejercicios', 'Ejercicios', 'play'], ['recursos', 'Recursos', 'file'],
   ['mensajes', 'Mensajes', 'chat'], ['negocio', 'Negocio', 'euro'],
 ] as const
@@ -64,6 +64,7 @@ export default function CoachShell() {
       </div></main>
       <nav className="tabbar coach-tabs" aria-label="Secciones">
         <NavLink to="/entrenador" end><Icon name="grid" /><span>Panel</span></NavLink>
+        <NavLink to="/entrenador/experto"><Icon name="chat" /><span>Experto</span></NavLink>
         <NavLink to="/entrenador/clientes"><Icon name="users" /><span>Clientes</span></NavLink>
         <NavLink to="/entrenador/correcciones"><Icon name="edit" /><span>Corregir</span>{pending > 0 && <span className="badge">{pending}</span>}</NavLink>
         <NavLink to="/entrenador/programas"><Icon name="calendar" /><span>Programas</span></NavLink>

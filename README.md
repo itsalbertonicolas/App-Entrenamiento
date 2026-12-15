@@ -52,3 +52,19 @@ npm run build
 - `wrangler.toml` ya declara el bucket y la URL de Supabase. En Cloudflare solo hay que añadir la variable secreta `MEDIA_SECRET`
   (cualquier texto largo y aleatorio) en Settings → Variables and Secrets.
 - Supabase se usa solo para cuentas y datos. En Supabase → Authentication → URL Configuration, la Site URL debe ser la dirección de Pages.
+
+## Experto (preguntar al libro del curso)
+
+Sección **Experto** del panel del entrenador: un chat que responde solo con el *Manual Experto en Culturismo Natural*.
+
+- **Páginas literales sin IA:** "¿qué pone en la página 300?" muestra el texto de esa página tal cual, leído de la base de datos.
+- **Preguntas:** `functions/api/experto.ts` busca en el libro (búsqueda de texto completo en español de Postgres) y pasa las páginas
+  a Claude (Claude Opus 5.5) como resultados de búsqueda con citas. Solo puede usar esas páginas: no tiene acceso a internet y cada
+  respuesta enlaza las páginas citadas.
+- **El libro** se guarda página a página en la tabla `libro_paginas`, privada para cada entrenador. Se carga una vez desde la propia
+  pantalla Experto, que lo lee del visor online del libro. Lo que en el libro son imágenes (algunas tablas y gráficos) no tiene texto.
+
+Puesta en marcha:
+1. Ejecuta `supabase/migrations/0009_experto.sql` en el SQL Editor de Supabase.
+2. En Cloudflare Pages → Settings → Variables and Secrets añade el secreto `ANTHROPIC_API_KEY` (clave de https://platform.claude.com).
+3. Entra en Experto y pulsa "Cargar libro".
