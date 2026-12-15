@@ -69,6 +69,10 @@ servicios de pago: todo lo que muestra es texto literal del libro.
   (Workers AI, binding `AI` en `wrangler.toml`) con la orden de usar solo ese texto y citar las páginas. El plan gratis tiene un
   cupo diario; al agotarlo deja de responder hasta el día siguiente, sin cobrar.
 
+- **Preguntas con IA:** `functions/api/preguntar.ts` lee la pregunta entera, elige las páginas con el índice del libro y una
+  búsqueda amplia, y responde solo con su texto. Si se acaba el cupo diario, la app vuelve a la búsqueda por palabras.
+- **Página original:** `libro_paginas.imagen` guarda el nombre de la imagen de cada página en el visor del libro; la app la enlaza.
+
 Puesta en marcha:
-1. Ejecuta `supabase/migrations/0009_experto.sql` y `0010_experto_favoritos.sql` en el SQL Editor de Supabase.
+1. Ejecuta `supabase/migrations/0009_experto.sql`, `0010_experto_favoritos.sql` y `0011_experto_imagenes.sql` en el SQL Editor de Supabase.
 2. Entra en Experto y pulsa "Cargar libro".
