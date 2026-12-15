@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { authHeaders, supabase } from '../lib/supabase'
 import { useSession } from '../lib/session'
 import { VISOR_POR_DEFECTO, imagenPagina, importarLibro, leerPagina, paginasCargadas, pideLiteral } from '../lib/libro'
@@ -173,14 +174,14 @@ export default function Experto() {
         <div ref={end} />
       </div>
 
-      <div className="experto-bar">
+      {createPortal(<div className="experto-bar">
         <div className="row" style={{ ['--gap' as string]: '8px', maxWidth: 760, width: '100%' }}>
         <label className="visually-hidden" htmlFor="experto-input">Pregunta</label>
         <input id="experto-input" className="input" style={{ borderRadius: 999 }} placeholder="Busca un tema o pide una página…" value={draft} disabled={busy}
           onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void enviar() }} />
         <button className="avatar press" style={{ width: 46, height: 46, background: 'var(--blue)', color: '#fff', flexShrink: 0 }} onClick={() => enviar()} disabled={busy || !draft.trim()} aria-label="Preguntar"><Icon name="send" size={20} /></button>
         </div>
-      </div>
+      </div>, document.body)}
 
       {guardar != null && <GuardarFavorito consulta={guardar} favs={favs} onClose={() => setGuardar(null)} onSaved={() => { setGuardar(null); void cargarFavs() }} />}
       {verFavs && <Favoritos favs={favs} onClose={() => setVerFavs(false)} onChange={cargarFavs} onBuscar={(q) => { setVerFavs(false); void enviar(q) }} />}
