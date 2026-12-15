@@ -64,6 +64,11 @@ servicios de pago: todo lo que muestra es texto literal del libro.
 - **El libro** se guarda página a página en la tabla `libro_paginas`, privada para cada entrenador. Se carga una vez desde la propia
   pantalla Experto, que lo lee del visor online del libro. Lo que en el libro son imágenes (algunas tablas y gráficos) no tiene texto.
 
+- **Favoritos:** cualquier búsqueda se puede guardar, en carpetas (tabla `libro_favoritos`).
+- **Explícamelo (IA gratis):** `functions/api/explicar.ts` pasa el texto de las páginas encontradas a la IA gratuita de Cloudflare
+  (Workers AI, binding `AI` en `wrangler.toml`) con la orden de usar solo ese texto y citar las páginas. El plan gratis tiene un
+  cupo diario; al agotarlo deja de responder hasta el día siguiente, sin cobrar.
+
 Puesta en marcha:
-1. Ejecuta `supabase/migrations/0009_experto.sql` en el SQL Editor de Supabase.
+1. Ejecuta `supabase/migrations/0009_experto.sql` y `0010_experto_favoritos.sql` en el SQL Editor de Supabase.
 2. Entra en Experto y pulsa "Cargar libro".

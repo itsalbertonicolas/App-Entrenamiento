@@ -11,3 +11,8 @@ SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsIn
 [[r2_buckets]]
 binding = "MEDIA"
 bucket_name = "media"
+
+# IA gratuita de Cloudflare (Workers AI) para el botón "Explícamelo" de Experto. En el plan gratis hay un cupo diario;
+# al agotarlo deja de responder hasta el día siguiente, sin cobrar nada.
+[ai]
+binding = "AI"

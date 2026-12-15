@@ -7,6 +7,7 @@ export interface Env {
   MEDIA_SECRET: string
   SUPABASE_URL: string
   SUPABASE_ANON: string
+  AI: any // Workers AI (gratis, con cupo diario)
 }
 
 export const json = (data: unknown, status = 200) =>
