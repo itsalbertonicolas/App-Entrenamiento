@@ -40,7 +40,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   const contexto = conTexto.map((f) => `=== Página ${f.n} ===\n${f.texto.slice(0, MAX_CHARS_PAGINA)}`).join('\n\n')
   const messages = [
     { role: 'system', content: SISTEMA },
-    { role: 'user', content: `Páginas del libro:\n\n${contexto}\n\nPregunta: ${pregunta}` },
+    { role: 'user', content: `Páginas del libro:\n\n${contexto}\n\nBúsqueda del entrenador: ${pregunta}\n\nDesarrolla con claridad la idea que explica${paginas.length === 1 ? ' esta página' : ' estas páginas'} sobre esa búsqueda: qué dice, por qué y qué indicaciones concretas da. Solo con lo que está escrito.` },
   ]
   let ultimoError = ''
   for (const modelo of MODELOS) {
