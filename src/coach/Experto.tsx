@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { authHeaders, supabase } from '../lib/supabase'
 import { useSession } from '../lib/session'
 import { VISOR_POR_DEFECTO, importarLibro, leerPagina, paginasCargadas, pideLiteral } from '../lib/libro'
 import { Icon } from '../ui/Icon'
@@ -8,12 +8,12 @@ import { useToast } from '../ui/Toast'
 type Hallazgo = { n: number; titulo: string; fragmento: string }
 type Msg =
   | { role: 'user'; text: string }
-  | { role: 'resultados'; hallazgos: Hallazgo[] }
+  | { role: 'resultados'; hallazgos: Hallazgo[]; consulta?: string; ia?: string }
   | { role: 'aviso'; text: string }
   | { role: 'pagina'; n: number; titulo: string; texto: string }
 
 const GUARDADO = 'experto-chat'
-const EJEMPLOS = ['series semanales hipertrofia', '¿Qué pone en la página 300?', 'progresión principiante', 'entrenar al fallo']
+type Favorito = { id: string; carpeta: string; consulta: string }
 
 /** Experto: buscador en forma de chat sobre el libro del curso. Todo es texto literal del libro, sin IA y sin coste. */
 export default function Experto() {
@@ -24,7 +24,29 @@ export default function Experto() {
   const [busy, setBusy] = useState(false)
   const [total, setTotal] = useState<number | null>(null)
   const [verPagina, setVerPagina] = useState<number | null>(null)
+  const [favs, setFavs] = useState<Favorito[]>([])
+  const [guardar, setGuardar] = useState<string | null>(null)
+  const [verFavs, setVerFavs] = useState(false)
+  const [explicando, setExplicando] = useState<number | null>(null)
   const end = useRef<HTMLDivElement>(null)
+
+  async function explicar(i: number) {
+    const m = msgs[i]
+    if (m?.role !== 'resultados' || !m.consulta || explicando != null) return
+    setExplicando(i)
+    try {
+      const r = await fetch('/api/explicar', { method: 'POST', headers: { ...(await authHeaders()), 'content-type': 'application/json' },
+        body: JSON.stringify({ pregunta: m.consulta, paginas: m.hallazgos.slice(0, 5).map((h) => h.n) }) })
+      const d = (await r.json().catch(() => ({}))) as { texto?: string; error?: string }
+      if (!r.ok || !d.texto) throw new Error(d.error ?? 'La IA no está disponible ahora mismo')
+      setMsgs((all) => all.map((x, j) => j === i && x.role === 'resultados' ? { ...x, ia: d.texto } : x))
+    } catch (e) { toast((e as Error).message) } finally { setExplicando(null) }
+  }
+
+  const cargarFavs = () => supabase.from('libro_favoritos').select('id, carpeta, consulta').order('carpeta').order('created_at')
+    .then(({ data }) => setFavs((data ?? []) as Favorito[]))
+  useEffect(() => { void supabase.from('libro_favoritos').select('id, carpeta, consulta').order('carpeta').order('created_at')
+    .then(({ data }) => setFavs((data ?? []) as Favorito[])) }, [])
 
   useEffect(() => { void paginasCargadas().then(setTotal) }, [])
   useEffect(() => { localStorage.setItem(GUARDADO, JSON.stringify(msgs.slice(-60))); end.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs])
@@ -47,7 +69,7 @@ export default function Experto() {
       const { data, error } = await supabase.rpc('buscar_libro', { q: text, k: 10 })
       if (error) throw new Error('No se pudo buscar en el libro')
       const hallazgos = (data ?? []) as Hallazgo[]
-      setMsgs([...next, hallazgos.length ? { role: 'resultados', hallazgos } : { role: 'aviso', text: 'El libro no menciona esas palabras. Prueba con otras (por ejemplo un sinónimo) o pide una página concreta.' }])
+      setMsgs([...next, hallazgos.length ? { role: 'resultados', hallazgos, consulta: text } : { role: 'aviso', text: 'El libro no menciona esas palabras. Prueba con otras (por ejemplo un sinónimo) o pide una página concreta.' }])
     } catch (e) {
       toast((e as Error).message)
       setMsgs(next.slice(0, -1)); setDraft(text)
@@ -63,23 +85,26 @@ export default function Experto() {
           <h1 className="display h1">Experto</h1>
           <span className="small mute">Busca en el Manual Experto en Culturismo Natural{total ? ` · ${total} páginas` : ''}</span>
         </span>
-        {msgs.length > 0 && <button className="btn sm ghost" onClick={() => setMsgs([])}><Icon name="reset" size={16} />Nueva</button>}
+        <span className="row" style={{ ['--gap' as string]: '6px' }}>
+          <button className="btn sm ghost" onClick={() => setVerFavs(true)}><Icon name="star" size={16} />Favoritos{favs.length ? ` (${favs.length})` : ''}</button>
+          {msgs.length > 0 && <button className="btn sm ghost" onClick={() => setMsgs([])}><Icon name="reset" size={16} />Nueva</button>}
+        </span>
       </div>
 
       {msgs.length === 0 && (
-        <div className="card stack" style={{ maxWidth: 640 }}>
-          <strong>Pregúntale lo que quieras del libro</strong>
-          <span className="small mute">Escribe un tema o una pregunta y te enseña las páginas donde el libro habla de ello, con el texto tal cual. Si le pides una página, te la muestra entera, palabra por palabra. No usa IA ni internet: solo lo que pone el libro.</span>
-          <div className="stack" style={{ ['--gap' as string]: '8px' }}>
-            {EJEMPLOS.map((e) => <button key={e} className="btn ghost" style={{ justifyContent: 'flex-start', height: 'auto', padding: '10px 14px', textAlign: 'left' }} onClick={() => enviar(e)}>{e}</button>)}
-          </div>
+        <div className="card" style={{ maxWidth: 640, textAlign: 'center', padding: '28px 18px' }}>
+          <strong style={{ fontSize: 18 }}>¿Qué necesitas?</strong>
         </div>
       )}
 
       <div className="stack" style={{ ['--gap' as string]: '12px', maxWidth: 760 }}>
         {msgs.map((m, i) => m.role === 'user' ? (
-          <div key={i} style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <div key={i} className="stack" style={{ ['--gap' as string]: '4px', alignItems: 'flex-end' }}>
             <div style={{ background: 'var(--blue)', color: '#fff', padding: '10px 14px', borderRadius: '18px 18px 4px 18px', maxWidth: '85%', whiteSpace: 'pre-wrap' }}>{m.text}</div>
+            {(() => { const ya = favs.some((f) => f.consulta === m.text); return (
+              <button className="btn sm ghost" style={{ height: 28, padding: '0 10px', color: ya ? 'var(--blue-deep)' : undefined }} onClick={() => setGuardar(m.text)} aria-label="Guardar en favoritos">
+                <Icon name="star" size={14} fill={ya} />{ya ? 'En favoritos' : 'Guardar'}
+              </button>) })()}
           </div>
         ) : m.role === 'pagina' ? (
           <div key={i} className="card stack" style={{ ['--gap' as string]: '8px' }}>
@@ -91,6 +116,16 @@ export default function Experto() {
           <div key={i} className="card small mute">{m.text}</div>
         ) : (
           <div key={i} className="stack" style={{ ['--gap' as string]: '8px' }}>
+            {m.ia ? (
+              <div className="card stack" style={{ ['--gap' as string]: '8px', borderLeft: '3px solid var(--blue)' }}>
+                <span className="tiny mute">Resumen de la IA con las páginas de abajo. Compruébalo siempre en el texto literal.</span>
+                <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55, fontSize: 15 }}><ConPaginas texto={m.ia} onPagina={setVerPagina} /></div>
+              </div>
+            ) : m.consulta && (
+              <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => explicar(i)} disabled={explicando != null}>
+                <Icon name="chat" size={14} />{explicando === i ? 'Leyendo las páginas…' : 'Explícamelo'}
+              </button>
+            )}
             <span className="tiny mute">{m.hallazgos.length === 1 ? '1 página' : `${m.hallazgos.length} páginas`} del libro, de más a menos relevante · texto literal</span>
             {m.hallazgos.map((h) => (
               <button key={h.n} className="card stack press" style={{ ['--gap' as string]: '6px', textAlign: 'left', width: '100%' }} onClick={() => setVerPagina(h.n)}>
@@ -112,9 +147,122 @@ export default function Experto() {
         <button className="avatar press" style={{ width: 46, height: 46, background: 'var(--blue)', color: '#fff', flexShrink: 0 }} onClick={() => enviar()} disabled={busy || !draft.trim()} aria-label="Preguntar"><Icon name="send" size={20} /></button>
       </div>
 
+      {guardar != null && <GuardarFavorito consulta={guardar} favs={favs} onClose={() => setGuardar(null)} onSaved={() => { setGuardar(null); void cargarFavs() }} />}
+      {verFavs && <Favoritos favs={favs} onClose={() => setVerFavs(false)} onChange={cargarFavs} onBuscar={(q) => { setVerFavs(false); void enviar(q) }} />}
       {verPagina != null && <PaginaModal key={verPagina} n={verPagina} onClose={() => setVerPagina(null)} onGo={setVerPagina} />}
     </div>
   )
+}
+
+function carpetasDe(favs: Favorito[]) {
+  return [...new Set(favs.map((f) => f.carpeta).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
+}
+
+/** Guarda una búsqueda en una carpeta (existente o nueva) o sin carpeta. */
+function GuardarFavorito({ consulta, favs, onClose, onSaved }: { consulta: string; favs: Favorito[]; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast()
+  const carpetas = carpetasDe(favs)
+  const [carpeta, setCarpeta] = useState('')
+  const [nueva, setNueva] = useState('')
+  const [busy, setBusy] = useState(false)
+  const destino = nueva.trim() || carpeta
+  const yaEn = favs.filter((f) => f.consulta === consulta)
+  async function go() {
+    setBusy(true)
+    const { error } = await supabase.from('libro_favoritos').upsert({ carpeta: destino, consulta }, { onConflict: 'coach_id,carpeta,consulta', ignoreDuplicates: true })
+    setBusy(false)
+    if (error) { toast('No se pudo guardar'); return }
+    toast(destino ? `Guardada en ${destino}` : 'Guardada en favoritos')
+    onSaved()
+  }
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal sheet stack" role="dialog" aria-label="Guardar en favoritos" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
+        <div className="row between"><strong>Guardar en favoritos</strong><button className="btn sm ghost" onClick={onClose} aria-label="Cerrar"><Icon name="x" size={16} /></button></div>
+        <span className="small" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)', padding: '8px 12px', borderRadius: 12 }}>{consulta}</span>
+        {yaEn.length > 0 && <span className="tiny mute">Ya está en: {yaEn.map((f) => f.carpeta || 'Sin carpeta').join(', ')}</span>}
+        <span className="small mute">Carpeta</span>
+        <div className="row" style={{ flexWrap: 'wrap', ['--gap' as string]: '6px' }}>
+          {['', ...carpetas].map((c) => (
+            <button key={c || '-'} className={`btn sm ${!nueva.trim() && carpeta === c ? '' : 'ghost'}`} onClick={() => { setCarpeta(c); setNueva('') }}>
+              <Icon name="folder" size={14} />{c || 'Sin carpeta'}
+            </button>
+          ))}
+        </div>
+        <div className="field"><label htmlFor="fav-nueva">O crea una carpeta nueva</label>
+          <input id="fav-nueva" className="input" placeholder="Por ejemplo: Anatomía" value={nueva} onChange={(e) => setNueva(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void go() }} /></div>
+        <button className="btn" onClick={go} disabled={busy}>{busy ? 'Guardando…' : destino ? `Guardar en ${destino}` : 'Guardar sin carpeta'}</button>
+      </div>
+    </div>
+  )
+}
+
+/** Lista de favoritos por carpetas: tocar una búsqueda la repite; se pueden mover y borrar. */
+function Favoritos({ favs, onClose, onChange, onBuscar }: { favs: Favorito[]; onClose: () => void; onChange: () => PromiseLike<void>; onBuscar: (q: string) => void }) {
+  const toast = useToast()
+  const carpetas = carpetasDe(favs)
+  const grupos = [...carpetas, ''].map((c) => ({ c, items: favs.filter((f) => f.carpeta === c) })).filter((g) => g.items.length)
+  const [abiertas, setAbiertas] = useState<Set<string>>(() => new Set(grupos.map((g) => g.c)))
+  const [mover, setMover] = useState<Favorito | null>(null)
+  function toggle(c: string) { setAbiertas((s) => { const n = new Set(s); if (n.has(c)) n.delete(c); else n.add(c); return n }) }
+  async function borrar(f: Favorito) {
+    const { error } = await supabase.from('libro_favoritos').delete().eq('id', f.id)
+    if (error) toast('No se pudo borrar'); else await onChange()
+  }
+  async function moverA(f: Favorito, carpeta: string) {
+    setMover(null)
+    if (carpeta === f.carpeta) return
+    const { error } = await supabase.from('libro_favoritos').update({ carpeta }).eq('id', f.id)
+    if (error) toast(error.code === '23505' ? 'Ya está en esa carpeta' : 'No se pudo mover'); else await onChange()
+  }
+  async function renombrar(c: string) {
+    const nombre = window.prompt('Nuevo nombre de la carpeta', c)?.trim()
+    if (!nombre || nombre === c) return
+    const { error } = await supabase.from('libro_favoritos').update({ carpeta: nombre }).eq('carpeta', c)
+    if (error) toast('No se pudo renombrar'); else await onChange()
+  }
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal sheet stack" role="dialog" aria-label="Favoritos" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560, maxHeight: '85vh', overflowY: 'auto' }}>
+        <div className="row between"><strong>Favoritos</strong><button className="btn sm ghost" onClick={onClose} aria-label="Cerrar"><Icon name="x" size={16} /></button></div>
+        {!favs.length && <span className="small mute">Aún no tienes búsquedas guardadas. Pulsa "Guardar" debajo de cualquier búsqueda.</span>}
+        {grupos.map((g) => (
+          <div key={g.c || '-'} className="stack" style={{ ['--gap' as string]: '6px' }}>
+            <div className="row between">
+              <button className="row press" style={{ ['--gap' as string]: '8px', background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit' }} onClick={() => toggle(g.c)}>
+                <span style={{ display: 'inline-flex', transform: abiertas.has(g.c) ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}><Icon name="next" size={14} /></span><Icon name="folder" size={16} /><strong>{g.c || 'Sin carpeta'}</strong><span className="tiny mute">{g.items.length}</span>
+              </button>
+              {g.c && <button className="btn sm ghost" onClick={() => renombrar(g.c)} aria-label={`Renombrar carpeta ${g.c}`}><Icon name="edit" size={14} /></button>}
+            </div>
+            {abiertas.has(g.c) && g.items.map((f) => (
+              <div key={f.id} className="stack" style={{ ['--gap' as string]: '6px', paddingLeft: 24 }}>
+                <div className="row" style={{ ['--gap' as string]: '6px' }}>
+                  <button className="btn ghost" style={{ flex: 1, justifyContent: 'flex-start', height: 'auto', padding: '8px 12px', textAlign: 'left' }} onClick={() => onBuscar(f.consulta)}>{f.consulta}</button>
+                  <button className="btn sm ghost" onClick={() => setMover(mover?.id === f.id ? null : f)} aria-label="Mover a otra carpeta"><Icon name="folder" size={14} /></button>
+                  <button className="btn sm ghost" onClick={() => borrar(f)} aria-label="Quitar de favoritos"><Icon name="trash" size={14} /></button>
+                </div>
+                {mover?.id === f.id && (
+                  <div className="row" style={{ flexWrap: 'wrap', ['--gap' as string]: '6px' }}>
+                    <span className="tiny mute">Mover a:</span>
+                    {['', ...carpetas].filter((c) => c !== f.carpeta).map((c) => <button key={c || '-'} className="btn sm ghost" onClick={() => moverA(f, c)}>{c || 'Sin carpeta'}</button>)}
+                    <button className="btn sm ghost" onClick={() => { const n = window.prompt('Nombre de la carpeta nueva')?.trim(); if (n) void moverA(f, n) }}><Icon name="plus" size={14} />Nueva</button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Convierte "(pág. 52)" de la respuesta de la IA en botones que abren la página. */
+function ConPaginas({ texto, onPagina }: { texto: string; onPagina: (n: number) => void }) {
+  return <>{texto.split(/(p[áa]g(?:ina)?s?\.?\s*\d{1,3})/i).map((t, i) => {
+    const n = /\d{1,3}/.exec(t)?.[0]
+    return i % 2 && n ? <button key={i} className="pill press" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)', margin: '0 2px' }} onClick={() => onPagina(+n)}>pág. {n}</button> : t
+  })}</>
 }
 
 /** Pinta en negrita las palabras que Postgres marca entre [[ ]]. El texto no cambia. */
