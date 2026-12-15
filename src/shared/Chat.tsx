@@ -90,7 +90,7 @@ export default function Chat({ athleteId, meId, bottomOffset = 84, composerLeft 
         const me = m.sender_id === meId
         return (
           <div key={m.id} className="enter" style={{ display: 'flex', justifyContent: me ? 'flex-end' : 'flex-start' }}>
-            <div style={{ maxWidth: '78%', width: m.kind === 'text' || m.kind === 'audio' ? undefined : 'min(78%, 360px)', minWidth: 0, padding: m.kind === 'text' ? '11px 14px' : 6, borderRadius: 20, fontSize: 14, lineHeight: 1.45,
+            <div style={{ maxWidth: '78%', width: m.kind === 'text' || m.kind === 'audio' ? undefined : 'min(78%, 250px)', minWidth: 0, padding: m.kind === 'text' ? '11px 14px' : 6, borderRadius: 20, fontSize: 14, lineHeight: 1.45,
               background: me ? 'var(--blue)' : '#fff', color: me ? '#fff' : 'var(--ink)', [me ? 'borderBottomRightRadius' : 'borderBottomLeftRadius']: 6, overflowWrap: 'anywhere' }}>
               {m.kind === 'text' ? m.body : <Media m={m} />}
               <div className="tiny" style={{ opacity: .65, textAlign: 'right', marginTop: 2, padding: m.kind === 'text' ? 0 : '0 6px 2px' }}>{time(m.created_at)}</div>
@@ -117,26 +117,39 @@ export default function Chat({ athleteId, meId, bottomOffset = 84, composerLeft 
 }
 
 function Media({ m }: { m: Message }) {
-  if (m.media_path?.endsWith('.json')) return (
-    <div style={{ width: '100%', minWidth: 0, overflow: 'hidden', borderRadius: 16 }}>
-      {m.body && <div className="small" style={{ padding: '6px 8px 8px', fontWeight: 600 }}>🎥 {m.body}</div>}
-      <CorrectionView path={m.media_path} />
-    </div>
-  )
+  const [open, setOpen] = useState(false)
+  const isCorr = !!m.media_path?.endsWith('.json')
+  if (m.kind === 'video' || isCorr) {
+    return (
+      <>
+        {m.body && <div className="small" style={{ padding: '6px 8px 8px', fontWeight: 600 }}>{isCorr || m.body.startsWith('Corrección') ? '🎥 ' : ''}{m.body}</div>}
+        <button className="chat-thumb press" onClick={() => setOpen(true)} aria-label={isCorr ? 'Ver corrección' : 'Ver vídeo'}>
+          {!isCorr && <ThumbVideo path={m.media_path} />}
+          <span className="chat-thumb-play"><Icon name="play" fill size={22} /></span>
+          <span className="chat-thumb-tag">⤢ Ampliar</span>
+        </button>
+        {open && createPortal(
+          <div className="media-viewer" role="dialog" aria-label="Vídeo">
+            <button className="media-close press" onClick={() => setOpen(false)} aria-label="Cerrar"><Icon name="x" size={22} /></button>
+            <div className="media-body">{isCorr ? <CorrectionView path={m.media_path!} /> : <PlainMedia m={m} big />}</div>
+          </div>, document.body)}
+      </>
+    )
+  }
   return <PlainMedia m={m} />
 }
 
-function PlainMedia({ m }: { m: Message }) {
+function ThumbVideo({ path }: { path: string | null }) {
+  const src = useSigned(path)
+  return src ? <video src={src + '#t=0.1'} muted playsInline preload="metadata" /> : null
+}
+
+function PlainMedia({ m, big }: { m: Message; big?: boolean }) {
   const src = useSigned(m.media_path)
   const [gone, setGone] = useState(false)
-  if (gone) return <span className="small mute" style={{ padding: 8, display: 'block' }}>{m.body ? m.body + ' · ' : ''}Este archivo ya ha caducado y se ha borrado.</span>
+  if (gone) return <span className="small" style={{ padding: 8, display: 'block', opacity: .75 }}>{m.body ? m.body + ' · ' : ''}Este archivo ya ha caducado y se ha borrado.</span>
   if (!src) return <span className="small" style={{ padding: 8, display: 'block' }}>Cargando…</span>
   if (m.kind === 'audio') return <audio controls src={src} style={{ maxWidth: 240 }} />
-  if (m.kind === 'video') return (
-    <>
-      {m.body && <div className="small" style={{ padding: '6px 8px 8px', fontWeight: 600 }}>{m.body.startsWith('Corrección') ? '🎥 ' : ''}{m.body}</div>}
-      <video onError={() => setGone(true)} controls playsInline preload="metadata" src={src} style={{ maxWidth: '100%', borderRadius: 16, display: 'block' }} />
-    </>
-  )
-  return <a href={src} target="_blank" rel="noreferrer"><img src={src} alt="Foto enviada" style={{ maxWidth: '100%', borderRadius: 16, display: 'block' }} /></a>
+  if (m.kind === 'video') return <video onError={() => setGone(true)} controls autoPlay={big} playsInline preload="metadata" src={src} style={{ maxWidth: '100%', maxHeight: big ? '80dvh' : 260, borderRadius: 16, display: 'block', margin: '0 auto' }} />
+  return <a href={src} target="_blank" rel="noreferrer"><img src={src} alt="Foto enviada" style={{ maxWidth: '100%', maxHeight: 320, objectFit: 'cover', borderRadius: 16, display: 'block' }} /></a>
 }

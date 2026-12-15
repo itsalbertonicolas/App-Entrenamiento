@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Chat from '../shared/Chat'
 import { Icon } from '../ui/Icon'
@@ -48,7 +49,7 @@ export default function CoachMessages() {
   )
 }
 
-/** Chat con un cliente: solo conversación, con la caja de escribir fija abajo. */
+/** Chat con un cliente a pantalla completa, como WhatsApp: nombre fijo arriba, flecha para volver y caja de escribir fija abajo. */
 export function CoachChat() {
   const { id } = useParams()
   const { profile } = useSession()
@@ -56,14 +57,14 @@ export function CoachChat() {
   const [c, setC] = useState<{ full_name: string; avatar_path: string | null } | null>(null)
   useEffect(() => { if (id) supabase.from('profiles').select('full_name, avatar_path').eq('id', id).single().then(({ data }) => setC(data)) }, [id])
   if (!profile || !id) return <Loading />
-  return (
-    <div className="stack" style={{ ['--gap' as string]: '12px', maxWidth: 640 }}>
-      <div className="row" style={{ ['--gap' as string]: '10px', position: 'sticky', top: 0, zIndex: 5, background: 'var(--bg)', padding: '6px 0 10px' }}>
-        <button className="avatar press" style={{ width: 38, height: 38, background: '#fff', color: 'var(--ink)' }} onClick={() => nav('/entrenador/mensajes')} aria-label="Volver a mensajes"><Icon name="back" size={18} /></button>
-        <Avatar name={c?.full_name ?? 'Cliente'} path={c?.avatar_path} size={40} />
-        <strong className="grow">{c?.full_name ?? ''}</strong>
+  return createPortal(
+    <div className="chat-page">
+      <header className="chat-head">
+        <button className="chat-back press" onClick={() => nav('/entrenador/mensajes')} aria-label="Volver a mensajes"><Icon name="back" size={22} /></button>
+        <strong className="grow" style={{ fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c?.full_name ?? ''}</strong>
+      </header>
+      <div className="chat-scroll">
+        <Chat athleteId={id} meId={profile.id} bottomOffset={0} />
       </div>
-      <Chat athleteId={id} meId={profile.id} bottomOffset={window.innerWidth > 860 ? 0 : 72} composerLeft={window.innerWidth > 860 ? '592px' : '50%'} />
-    </div>
-  )
+    </div>, document.body)
 }

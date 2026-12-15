@@ -355,3 +355,18 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .mag-t2.relief::after { color: #0B1120; transform: translate(5px, 5px) }
 .mag-star-wrap { filter: none !important; position: relative; isolation: isolate }
 .mag-star-sh { position: absolute; left: 0; top: 0; z-index: -1; background: #0B1120 !important; translate: 4px 4px; padding: 0 !important }
+
+/* Chat a pantalla completa (entrenador) */
+.chat-page { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; flex-direction: column }
+.chat-head { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 8px) 12px 10px; background: #fff; border-bottom: 1px solid var(--line-2) }
+.chat-back { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: var(--blue); margin-left: -4px }
+.chat-scroll { flex: 1; overflow-y: auto; padding: 14px 14px calc(env(safe-area-inset-bottom) + 10px); max-width: 640px; width: 100%; margin: 0 auto; -webkit-overflow-scrolling: touch }
+.chat-composer { z-index: 70 !important }
+/* Vídeos pequeños en el chat, con botón para ampliar */
+.chat-thumb { position: relative; display: block; width: 100%; height: 170px; border-radius: 14px; overflow: hidden; background: #0B1120 }
+.chat-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none }
+.chat-thumb-play { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.92); color: var(--blue) }
+.chat-thumb-tag { position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #fff; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 999px }
+.media-viewer { position: fixed; inset: 0; z-index: 300; background: #000; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top) + 56px) 12px calc(env(safe-area-inset-bottom) + 16px); animation: fade .2s both; color: #fff }
+.media-close { position: absolute; top: calc(env(safe-area-inset-top) + 10px); left: 12px; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.15); color: #fff }
+.media-body { width: 100%; max-width: 520px; max-height: 100%; overflow: auto }
