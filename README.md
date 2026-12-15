@@ -52,3 +52,18 @@ npm run build
 - `wrangler.toml` ya declara el bucket y la URL de Supabase. En Cloudflare solo hay que añadir la variable secreta `MEDIA_SECRET`
   (cualquier texto largo y aleatorio) en Settings → Variables and Secrets.
 - Supabase se usa solo para cuentas y datos. En Supabase → Authentication → URL Configuration, la Site URL debe ser la dirección de Pages.
+
+## Experto (buscar en el libro del curso)
+
+Sección **Experto** del panel del entrenador: un chat para consultar el *Manual Experto en Culturismo Natural*. No usa IA ni
+servicios de pago: todo lo que muestra es texto literal del libro.
+
+- **Páginas literales:** "¿qué pone en la página 300?" (o "páginas 300 a 302") muestra el texto de esas páginas tal cual.
+- **Búsqueda por tema:** la función `buscar_libro` de Postgres (búsqueda de texto completo en español) devuelve las páginas más
+  relevantes con fragmentos literales y las palabras buscadas resaltadas. Un toque abre la página entera.
+- **El libro** se guarda página a página en la tabla `libro_paginas`, privada para cada entrenador. Se carga una vez desde la propia
+  pantalla Experto, que lo lee del visor online del libro. Lo que en el libro son imágenes (algunas tablas y gráficos) no tiene texto.
+
+Puesta en marcha:
+1. Ejecuta `supabase/migrations/0009_experto.sql` en el SQL Editor de Supabase.
+2. Entra en Experto y pulsa "Cargar libro".

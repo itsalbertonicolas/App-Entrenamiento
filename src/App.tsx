@@ -22,6 +22,7 @@ import LogView from './athlete/LogView'
 const CoachShell = lazy(() => import('./coach/CoachShell'))
 const More = lazy(() => import('./coach/CoachShell').then((m) => ({ default: m.More })))
 const Dashboard = lazy(() => import('./coach/Dashboard'))
+const Experto = lazy(() => import('./coach/Experto'))
 const Clients = lazy(() => import('./coach/Clients'))
 const ClientDetail = lazy(() => import('./coach/ClientDetail'))
 const Corrections = lazy(() => import('./coach/Corrections'))
@@ -81,6 +82,7 @@ export default function App() {
                 <Route path="/registro/:logId" element={<LogView />} />
                 <Route path="/entrenador" element={<CoachOnly><CoachShell /></CoachOnly>}>
                   <Route index element={<Dashboard />} />
+                  <Route path="experto" element={<Experto />} />
                   <Route path="clientes" element={<Clients />} />
                   <Route path="clientes/:id" element={<ClientDetail />} />
                   <Route path="correcciones" element={<Corrections />} />
