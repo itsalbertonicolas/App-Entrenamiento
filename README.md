@@ -65,7 +65,7 @@ servicios de pago: todo lo que muestra es texto literal del libro.
   pantalla Experto, que lo lee del visor online del libro. Lo que en el libro son imágenes (algunas tablas y gráficos) no tiene texto.
 
 - **Favoritos:** cualquier búsqueda se puede guardar, en carpetas (tabla `libro_favoritos`).
-- **Explícamelo (IA gratis):** `functions/api/explicar.ts` pasa el texto de las páginas encontradas a la IA gratuita de Cloudflare
+- **Desarrollar (IA gratis, en cada página):** `functions/api/explicar.ts` pasa el texto de las páginas encontradas a la IA gratuita de Cloudflare
   (Workers AI, binding `AI` en `wrangler.toml`) con la orden de usar solo ese texto y citar las páginas. El plan gratis tiene un
   cupo diario; al agotarlo deja de responder hasta el día siguiente, sin cobrar.
 

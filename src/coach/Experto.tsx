@@ -8,7 +8,7 @@ import { useToast } from '../ui/Toast'
 type Hallazgo = { n: number; titulo: string; fragmento: string }
 type Msg =
   | { role: 'user'; text: string }
-  | { role: 'resultados'; hallazgos: Hallazgo[]; consulta?: string; ia?: string }
+  | { role: 'resultados'; hallazgos: Hallazgo[]; consulta?: string; ia?: Record<number, string> | string }
   | { role: 'aviso'; text: string }
   | { role: 'pagina'; n: number; titulo: string; texto: string }
 
@@ -24,24 +24,27 @@ export default function Experto() {
   const [busy, setBusy] = useState(false)
   const [total, setTotal] = useState<number | null>(null)
   const [verPagina, setVerPagina] = useState<number | null>(null)
+  const [verConsulta, setVerConsulta] = useState('')
   const [favs, setFavs] = useState<Favorito[]>([])
   const [guardar, setGuardar] = useState<string | null>(null)
   const [verFavs, setVerFavs] = useState(false)
-  const [explicando, setExplicando] = useState<number | null>(null)
+  const [explicando, setExplicando] = useState<string | null>(null)
   const end = useRef<HTMLDivElement>(null)
 
-  async function explicar(i: number) {
+  async function desarrollar(i: number, n: number) {
     const m = msgs[i]
+    const clave = `${i}-${n}`
     if (m?.role !== 'resultados' || !m.consulta || explicando != null) return
-    setExplicando(i)
+    setExplicando(clave)
     try {
       const r = await fetch('/api/explicar', { method: 'POST', headers: { ...(await authHeaders()), 'content-type': 'application/json' },
-        body: JSON.stringify({ pregunta: m.consulta, paginas: m.hallazgos.slice(0, 5).map((h) => h.n) }) })
+        body: JSON.stringify({ pregunta: m.consulta, paginas: [n] }) })
       const d = (await r.json().catch(() => ({}))) as { texto?: string; error?: string }
       if (!r.ok || !d.texto) throw new Error(d.error ?? 'La IA no está disponible ahora mismo')
-      setMsgs((all) => all.map((x, j) => j === i && x.role === 'resultados' ? { ...x, ia: d.texto } : x))
+      setMsgs((all) => all.map((x, j) => j === i && x.role === 'resultados' ? { ...x, ia: { ...(typeof x.ia === 'object' ? x.ia : {}), [n]: d.texto! } } : x))
     } catch (e) { toast((e as Error).message) } finally { setExplicando(null) }
   }
+
 
   const cargarFavs = () => supabase.from('libro_favoritos').select('id, carpeta, consulta').order('carpeta').order('created_at')
     .then(({ data }) => setFavs((data ?? []) as Favorito[]))
@@ -79,7 +82,7 @@ export default function Experto() {
   if (total === 0) return <CargarLibro coachId={profile!.id} onDone={(n) => setTotal(n)} />
 
   return (
-    <div className="stack enter" style={{ ['--gap' as string]: '14px', paddingBottom: 90 }}>
+    <div className="stack enter" style={{ ['--gap' as string]: '14px', paddingBottom: 80 }}>
       <div className="row between">
         <span className="stack" style={{ ['--gap' as string]: '2px' }}>
           <h1 className="display h1">Experto</h1>
@@ -116,40 +119,52 @@ export default function Experto() {
           <div key={i} className="card small mute">{m.text}</div>
         ) : (
           <div key={i} className="stack" style={{ ['--gap' as string]: '8px' }}>
-            {m.ia ? (
-              <div className="card stack" style={{ ['--gap' as string]: '8px', borderLeft: '3px solid var(--blue)' }}>
-                <span className="tiny mute">Resumen de la IA con las páginas de abajo. Compruébalo siempre en el texto literal.</span>
-                <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55, fontSize: 15 }}><ConPaginas texto={m.ia} onPagina={setVerPagina} /></div>
-              </div>
-            ) : m.consulta && (
-              <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => explicar(i)} disabled={explicando != null}>
-                <Icon name="chat" size={14} />{explicando === i ? 'Leyendo las páginas…' : 'Explícamelo'}
-              </button>
-            )}
             <span className="tiny mute">{m.hallazgos.length === 1 ? '1 página' : `${m.hallazgos.length} páginas`} del libro, de más a menos relevante · texto literal</span>
-            {m.hallazgos.map((h) => (
-              <button key={h.n} className="card stack press" style={{ ['--gap' as string]: '6px', textAlign: 'left', width: '100%' }} onClick={() => setVerPagina(h.n)}>
-                <span className="row between"><strong>Página {h.n}</strong><span className="small" style={{ color: 'var(--blue-deep)' }}>Ver página entera</span></span>
-                {h.titulo && <span className="small mute">{h.titulo}</span>}
-                <span style={{ lineHeight: 1.55, fontSize: 15, whiteSpace: 'pre-wrap' }}><Resaltado texto={h.fragmento} /></span>
-              </button>
-            ))}
+            {m.hallazgos.map((h) => {
+              const ia = typeof m.ia === 'object' ? m.ia[h.n] : undefined
+              const cargando = explicando === `${i}-${h.n}`
+              return (
+                <div key={h.n} className="card stack" style={{ ['--gap' as string]: '6px' }}>
+                  <div className="row between" style={{ ['--gap' as string]: '8px' }}>
+                    <span className="row" style={{ ['--gap' as string]: '10px' }}>
+                      <strong>Página {h.n}</strong>
+                      {m.consulta && !ia && (
+                        <button className="btn sm" style={{ height: 30, padding: '0 12px' }} onClick={() => desarrollar(i, h.n)} disabled={explicando != null}>
+                          {cargando ? 'Desarrollando…' : 'Desarrollar'}
+                        </button>
+                      )}
+                    </span>
+                    <button className="btn sm ghost" style={{ color: 'var(--blue-deep)' }} onClick={() => { setVerConsulta(m.consulta ?? ''); setVerPagina(h.n) }}>Ver página entera</button>
+                  </div>
+                  {h.titulo && <span className="small mute">{h.titulo}</span>}
+                  <span style={{ lineHeight: 1.6, fontSize: 15, whiteSpace: 'pre-wrap' }}><Resaltado texto={h.fragmento} /></span>
+                  {ia && (
+                    <div className="stack" style={{ ['--gap' as string]: '6px', borderLeft: '3px solid var(--blue)', paddingLeft: 12, marginTop: 4 }}>
+                      <span className="tiny mute">Desarrollo de la IA a partir de esta página. Compruébalo en el texto literal.</span>
+                      <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55, fontSize: 15 }}><ConPaginas texto={ia} onPagina={setVerPagina} /></div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </div>
         ))}
         {busy && <div className="card small mute">Buscando en el libro…</div>}
         <div ref={end} />
       </div>
 
-      <div className="row" style={{ position: 'sticky', bottom: 'calc(84px + env(safe-area-inset-bottom))', background: 'var(--bg)', padding: '10px 0', ['--gap' as string]: '8px', maxWidth: 760 }}>
+      <div className="experto-bar">
+        <div className="row" style={{ ['--gap' as string]: '8px', maxWidth: 760, width: '100%' }}>
         <label className="visually-hidden" htmlFor="experto-input">Pregunta</label>
         <input id="experto-input" className="input" style={{ borderRadius: 999 }} placeholder="Busca un tema o pide una página…" value={draft} disabled={busy}
           onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void enviar() }} />
         <button className="avatar press" style={{ width: 46, height: 46, background: 'var(--blue)', color: '#fff', flexShrink: 0 }} onClick={() => enviar()} disabled={busy || !draft.trim()} aria-label="Preguntar"><Icon name="send" size={20} /></button>
+        </div>
       </div>
 
       {guardar != null && <GuardarFavorito consulta={guardar} favs={favs} onClose={() => setGuardar(null)} onSaved={() => { setGuardar(null); void cargarFavs() }} />}
       {verFavs && <Favoritos favs={favs} onClose={() => setVerFavs(false)} onChange={cargarFavs} onBuscar={(q) => { setVerFavs(false); void enviar(q) }} />}
-      {verPagina != null && <PaginaModal key={verPagina} n={verPagina} onClose={() => setVerPagina(null)} onGo={setVerPagina} />}
+      {verPagina != null && <PaginaModal key={verPagina} n={verPagina} consulta={verConsulta} onClose={() => { setVerPagina(null); setVerConsulta('') }} onGo={setVerPagina} />}
     </div>
   )
 }
@@ -265,12 +280,28 @@ function ConPaginas({ texto, onPagina }: { texto: string; onPagina: (n: number) 
   })}</>
 }
 
-/** Pinta en negrita las palabras que Postgres marca entre [[ ]]. El texto no cambia. */
+const MARCA = { background: '#FFE14D', color: '#1a1a1a', borderRadius: 3, padding: '0 2px', fontWeight: 600 } as const
+
+/** Resalta en amarillo las palabras que Postgres marca entre [[ ]]. El texto no cambia. */
 function Resaltado({ texto }: { texto: string }) {
-  return <>{texto.split(/(\[\[.*?\]\])/).map((t, i) => t.startsWith('[[') ? <mark key={i} style={{ background: 'var(--blue-soft)', color: 'inherit', borderRadius: 3 }}>{t.slice(2, -2)}</mark> : t)}</>
+  return <>{texto.split(/(\[\[.*?\]\])/).map((t, i) => t.startsWith('[[') ? <mark key={i} style={MARCA}>{t.slice(2, -2)}</mark> : t)}</>
 }
 
-function PaginaModal({ n, onClose, onGo }: { n: number; onClose: () => void; onGo: (n: number) => void }) {
+const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const VACIAS = new Set(['para', 'como', 'cual', 'cuál', 'cuales', 'cuantas', 'cuantos', 'donde', 'sobre', 'entre', 'desde', 'hasta', 'pone', 'dice', 'libro', 'pagina', 'paginas', 'que', 'los', 'las', 'del', 'una', 'uno', 'con', 'por', 'sus', 'más', 'mas'])
+
+/** Resalta en amarillo, dentro de una página entera, las palabras buscadas (sin tener en cuenta tildes ni terminaciones). */
+function ResaltarConsulta({ texto, consulta }: { texto: string; consulta: string }) {
+  const raices = sinTildes(consulta).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3 && !VACIAS.has(w))
+    .map((w) => w.length > 5 ? w.slice(0, w.length - 2) : w)
+  if (!raices.length) return <>{texto}</>
+  return <>{texto.split(/([\p{L}\p{N}]+)/u).map((t, i) => {
+    const w = sinTildes(t)
+    return i % 2 && raices.some((r) => w.startsWith(r)) ? <mark key={i} style={MARCA}>{t}</mark> : t
+  })}</>
+}
+
+function PaginaModal({ n, consulta, onClose, onGo }: { n: number; consulta: string; onClose: () => void; onGo: (n: number) => void }) {
   const [p, setP] = useState<{ n: number; titulo: string; texto: string } | null | undefined>(undefined)
   useEffect(() => { void leerPagina(n).then(setP) }, [n])
   return (
@@ -287,7 +318,7 @@ function PaginaModal({ n, onClose, onGo }: { n: number; onClose: () => void; onG
         {p === undefined ? <span className="small mute">Cargando…</span> : !p ? <span className="small mute">Esa página no existe.</span> : (
           <>
             {p.titulo && <span className="small mute">{p.titulo}</span>}
-            <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55, fontSize: 15 }}>{p.texto || 'Esta página solo tiene imágenes, no hay texto que mostrar.'}</div>
+            <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55, fontSize: 15 }}>{p.texto ? <ResaltarConsulta texto={p.texto} consulta={consulta} /> : 'Esta página solo tiene imágenes, no hay texto que mostrar.'}</div>
           </>
         )}
       </div>

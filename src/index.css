@@ -370,3 +370,10 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .media-viewer { position: fixed; inset: 0; z-index: 300; background: #000; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top) + 56px) 12px calc(env(safe-area-inset-bottom) + 16px); animation: fade .2s both; color: #fff }
 .media-close { position: absolute; top: calc(env(safe-area-inset-top) + 10px); left: 12px; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.15); color: #fff }
 .media-body { width: 100%; max-width: 520px; max-height: 100%; overflow: auto }
+
+/* Experto: caja de búsqueda anclada abajo, siempre en el mismo sitio */
+.experto-bar { position: fixed; z-index: 20; left: 240px; right: 0; height: 66px; box-sizing: border-box; padding: 10px 32px;
+  top: calc(var(--vv-top, 0px) + var(--vv-h, 100dvh) - 66px); background: var(--bg); border-top: 1px solid var(--line-2); display: flex; align-items: center }
+@media (max-width: 860px) {
+  .experto-bar { left: 0; padding: 10px 18px; top: calc(var(--vv-top, 0px) + var(--vv-h, 100dvh) - 66px - 72px - env(safe-area-inset-bottom)) }
+}
