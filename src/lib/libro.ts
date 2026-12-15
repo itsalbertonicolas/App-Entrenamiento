@@ -5,6 +5,9 @@ import { must, supabase } from './supabase'
 
 export const VISOR_POR_DEFECTO = 'https://online.fliphtml5.com/bjgav/iysf/'
 
+/** Imagen original de una página (con sus gráficas y fotos), enlazada desde el visor online del libro. */
+export const imagenPagina = (archivo: string) => `${VISOR_POR_DEFECTO}files/large/${archivo}.webp`
+
 const CABECERA = /^(ESCUELA DE CULTURISMO NATURAL|MANUAL: EXPERTO EN CULTURISMO NATURAL|\d{1,3})$/
 
 /** Une las líneas que el maquetado corta a mitad de frase y quita la cabecera y el número de página. Las palabras no se tocan. */
@@ -64,8 +67,8 @@ export async function paginasCargadas() {
 }
 
 export async function leerPagina(n: number) {
-  const { data } = await supabase.from('libro_paginas').select('n, titulo, texto').eq('n', n).maybeSingle()
-  return data as { n: number; titulo: string; texto: string } | null
+  const { data } = await supabase.from('libro_paginas').select('n, titulo, texto, imagen').eq('n', n).maybeSingle()
+  return data as { n: number; titulo: string; texto: string; imagen: string } | null
 }
 
 /** "¿Qué pone en la página 300?", "página 300", "páginas 300 a 302" -> [300, 302]. Si no pide páginas, null. */

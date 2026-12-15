@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { authHeaders, supabase } from '../lib/supabase'
 import { useSession } from '../lib/session'
-import { VISOR_POR_DEFECTO, importarLibro, leerPagina, paginasCargadas, pideLiteral } from '../lib/libro'
+import { VISOR_POR_DEFECTO, imagenPagina, importarLibro, leerPagina, paginasCargadas, pideLiteral } from '../lib/libro'
 import { Icon } from '../ui/Icon'
 import { useToast } from '../ui/Toast'
 
@@ -10,7 +10,8 @@ type Msg =
   | { role: 'user'; text: string }
   | { role: 'resultados'; hallazgos: Hallazgo[]; consulta?: string; ia?: Record<number, string> | string }
   | { role: 'aviso'; text: string }
-  | { role: 'pagina'; n: number; titulo: string; texto: string }
+  | { role: 'respuesta'; texto: string; paginas: number[]; consulta: string }
+  | { role: 'pagina'; n: number; titulo: string; texto: string; imagen?: string }
 
 const GUARDADO = 'experto-chat'
 type Favorito = { id: string; carpeta: string; consulta: string }
@@ -64,15 +65,21 @@ export default function Experto() {
     try {
       const lit = pideLiteral(text)
       if (lit) {
-        const { data } = await supabase.from('libro_paginas').select('n, titulo, texto').gte('n', lit[0]).lte('n', lit[1]).order('n')
-        const pags = (data ?? []) as { n: number; titulo: string; texto: string }[]
+        const { data } = await supabase.from('libro_paginas').select('n, titulo, texto, imagen').gte('n', lit[0]).lte('n', lit[1]).order('n')
+        const pags = (data ?? []) as { n: number; titulo: string; texto: string; imagen: string }[]
         setMsgs([...next, ...(pags.length ? pags.map((p) => ({ role: 'pagina' as const, ...p })) : [{ role: 'aviso' as const, text: 'Esa página no existe en el libro.' }])])
         return
       }
+      // La IA lee la pregunta entera y busca la parte del libro que trata ese tema.
+      const r = await fetch('/api/preguntar', { method: 'POST', headers: { ...(await authHeaders()), 'content-type': 'application/json' }, body: JSON.stringify({ pregunta: text }) })
+      const d = (await r.json().catch(() => ({}))) as { texto?: string; paginas?: number[]; error?: string }
+      if (r.ok && d.texto) { setMsgs([...next, { role: 'respuesta', texto: d.texto, paginas: d.paginas ?? [], consulta: text }]); return }
+      // Sin IA (cupo agotado o caída): búsqueda por palabras, que siempre funciona.
       const { data, error } = await supabase.rpc('buscar_libro', { q: text, k: 10 })
       if (error) throw new Error('No se pudo buscar en el libro')
       const hallazgos = (data ?? []) as Hallazgo[]
-      setMsgs([...next, hallazgos.length ? { role: 'resultados', hallazgos, consulta: text } : { role: 'aviso', text: 'El libro no menciona esas palabras. Prueba con otras (por ejemplo un sinónimo) o pide una página concreta.' }])
+      const aviso: Msg = { role: 'aviso', text: `${d.error ?? 'La IA no ha podido responder.'} Te enseño las páginas donde salen esas palabras.` }
+      setMsgs([...next, aviso, hallazgos.length ? { role: 'resultados', hallazgos, consulta: text } : { role: 'aviso', text: 'El libro no menciona esas palabras. Prueba con otras o pide una página concreta.' }])
     } catch (e) {
       toast((e as Error).message)
       setMsgs(next.slice(0, -1)); setDraft(text)
@@ -112,8 +119,21 @@ export default function Experto() {
         ) : m.role === 'pagina' ? (
           <div key={i} className="card stack" style={{ ['--gap' as string]: '8px' }}>
             <div className="row between"><strong>Página {m.n}</strong><span className="pill" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)' }}>Texto literal del libro</span></div>
+            {m.imagen && <img src={imagenPagina(m.imagen)} alt={`Página ${m.n} del libro`} loading="lazy" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--line-2)', background: '#fff' }} />}
             {m.titulo && <span className="small mute">{m.titulo}</span>}
             <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55, fontSize: 15 }}>{m.texto || 'Esta página solo tiene imágenes, no hay texto que mostrar.'}</div>
+          </div>
+        ) : m.role === 'respuesta' ? (
+          <div key={i} className="card stack" style={{ ['--gap' as string]: '10px' }}>
+            <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6, fontSize: 15 }}><ConPaginas texto={m.texto} onPagina={(n) => { setVerConsulta(m.consulta); setVerPagina(n) }} /></div>
+            {m.paginas.length > 0 && (
+              <div className="stack" style={{ ['--gap' as string]: '6px', borderTop: '1px solid var(--line-2)', paddingTop: 10 }}>
+                <span className="tiny mute">Sacado de estas páginas. Ábrelas para comprobarlo en el libro:</span>
+                <div className="row" style={{ flexWrap: 'wrap', ['--gap' as string]: '6px' }}>
+                  {m.paginas.map((n) => <button key={n} className="btn sm ghost" onClick={() => { setVerConsulta(m.consulta); setVerPagina(n) }}><Icon name="file" size={14} />Ver página {n}</button>)}
+                </div>
+              </div>
+            )}
           </div>
         ) : m.role === 'aviso' ? (
           <div key={i} className="card small mute">{m.text}</div>
@@ -149,7 +169,7 @@ export default function Experto() {
             })}
           </div>
         ))}
-        {busy && <div className="card small mute">Buscando en el libro…</div>}
+        {busy && <div className="card small mute">Buscando en el libro… (con la IA tarda unos segundos)</div>}
         <div ref={end} />
       </div>
 
@@ -302,7 +322,7 @@ function ResaltarConsulta({ texto, consulta }: { texto: string; consulta: string
 }
 
 function PaginaModal({ n, consulta, onClose, onGo }: { n: number; consulta: string; onClose: () => void; onGo: (n: number) => void }) {
-  const [p, setP] = useState<{ n: number; titulo: string; texto: string } | null | undefined>(undefined)
+  const [p, setP] = useState<{ n: number; titulo: string; texto: string; imagen?: string } | null | undefined>(undefined)
   useEffect(() => { void leerPagina(n).then(setP) }, [n])
   return (
     <div className="modal-back" onClick={onClose}>
@@ -317,7 +337,9 @@ function PaginaModal({ n, consulta, onClose, onGo }: { n: number; consulta: stri
         </div>
         {p === undefined ? <span className="small mute">Cargando…</span> : !p ? <span className="small mute">Esa página no existe.</span> : (
           <>
+            {p.imagen && <img src={imagenPagina(p.imagen)} alt={`Página ${n} del libro`} loading="lazy" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--line-2)', background: '#fff' }} />}
             {p.titulo && <span className="small mute">{p.titulo}</span>}
+            {p.imagen && p.texto && <span className="tiny mute">Texto de la página, con lo que buscaste en amarillo:</span>}
             <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55, fontSize: 15 }}>{p.texto ? <ResaltarConsulta texto={p.texto} consulta={consulta} /> : 'Esta página solo tiene imágenes, no hay texto que mostrar.'}</div>
           </>
         )}
