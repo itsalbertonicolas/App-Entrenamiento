@@ -381,6 +381,8 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 /* Experto: ventanas centradas con el fondo difuminado */
 .ex-back { position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, 100dvh); z-index: 80; display: grid; place-items: center; padding: 16px;
   background: rgba(11,11,18,.38); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); animation: exFade .3s ease both }
+/* En escritorio, la ventana se centra en el área del chat, sin tapar el menú lateral */
+@media (min-width: 861px) { .ex-back { left: 240px } }
 .ex-modal { width: 100%; max-height: calc(var(--vv-h, 100dvh) - 32px); overflow-y: auto; overscroll-behavior: contain; background: #fff; border-radius: 22px; padding: 20px;
   box-shadow: 0 30px 80px rgba(11,11,18,.28); animation: exPop .42s cubic-bezier(.2,.9,.25,1) both }
 @keyframes exFade { from { opacity: 0 } to { opacity: 1 } }
