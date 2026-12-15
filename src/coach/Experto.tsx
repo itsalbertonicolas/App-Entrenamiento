@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { authHeaders, supabase } from '../lib/supabase'
 import { useSession } from '../lib/session'
@@ -15,7 +15,12 @@ type Msg =
   | { role: 'pagina'; n: number; titulo: string; texto: string; imagen?: string }
 
 const GUARDADO = 'experto-chat'
-type Favorito = { id: string; carpeta: string; consulta: string }
+type Favorito = { id: string; carpeta: string; consulta: string; tipo: 'pagina' | 'respuesta' | 'consulta'; pagina: number | null; texto: string; paginas: number[] }
+/** Lo que se guarda en favoritos: una página del libro o una respuesta de la IA (con su pregunta como título). */
+type NuevoFav = { tipo: 'pagina'; pagina: number; consulta: string } | { tipo: 'respuesta'; texto: string; paginas: number[]; consulta: string }
+const COLS_FAV = 'id, carpeta, consulta, tipo, pagina, texto, paginas'
+const esMismo = (f: Favorito, x: NuevoFav) => f.tipo === x.tipo && (x.tipo === 'pagina' ? f.pagina === x.pagina : f.texto === x.texto)
+const tituloFav = (f: Favorito | NuevoFav) => f.tipo === 'pagina' ? `Página ${f.pagina}${f.consulta ? ` · ${f.consulta}` : ''}` : f.consulta
 
 /** Experto: buscador en forma de chat sobre el libro del curso. Todo es texto literal del libro, sin IA y sin coste. */
 export default function Experto() {
@@ -28,10 +33,21 @@ export default function Experto() {
   const [verPagina, setVerPagina] = useState<number | null>(null)
   const [verConsulta, setVerConsulta] = useState('')
   const [favs, setFavs] = useState<Favorito[]>([])
-  const [guardar, setGuardar] = useState<string | null>(null)
+  const [guardar, setGuardar] = useState<NuevoFav | null>(null)
+  const [verRespuesta, setVerRespuesta] = useState<Favorito | null>(null)
   const [verFavs, setVerFavs] = useState(false)
   const [explicando, setExplicando] = useState<string | null>(null)
   const end = useRef<HTMLDivElement>(null)
+
+  /** Botón para guardar una página o una respuesta en favoritos (relleno si ya está guardada). */
+  const Guardar = ({ item }: { item: NuevoFav }) => {
+    const ya = favs.some((f) => esMismo(f, item))
+    return (
+      <button className="btn sm ghost" style={{ height: 30, padding: '0 10px', color: ya ? 'var(--blue-deep)' : undefined }} onClick={() => setGuardar(item)} aria-label="Guardar en favoritos">
+        <Icon name="star" size={14} fill={ya} />{ya ? 'En favoritos' : 'Guardar'}
+      </button>
+    )
+  }
 
   async function desarrollar(i: number, n: number) {
     const m = msgs[i]
@@ -48,9 +64,9 @@ export default function Experto() {
   }
 
 
-  const cargarFavs = () => supabase.from('libro_favoritos').select('id, carpeta, consulta').order('carpeta').order('created_at')
+  const cargarFavs = () => supabase.from('libro_favoritos').select(COLS_FAV).order('carpeta').order('created_at')
     .then(({ data }) => setFavs((data ?? []) as Favorito[]))
-  useEffect(() => { void supabase.from('libro_favoritos').select('id, carpeta, consulta').order('carpeta').order('created_at')
+  useEffect(() => { void supabase.from('libro_favoritos').select(COLS_FAV).order('carpeta').order('created_at')
     .then(({ data }) => setFavs((data ?? []) as Favorito[])) }, [])
 
   useEffect(() => { void paginasCargadas().then(setTotal) }, [])
@@ -112,14 +128,10 @@ export default function Experto() {
         {msgs.map((m, i) => m.role === 'user' ? (
           <div key={i} className="stack" style={{ ['--gap' as string]: '4px', alignItems: 'flex-end' }}>
             <div style={{ background: 'var(--blue)', color: '#fff', padding: '10px 14px', borderRadius: '18px 18px 4px 18px', maxWidth: '85%', whiteSpace: 'pre-wrap' }}>{m.text}</div>
-            {(() => { const ya = favs.some((f) => f.consulta === m.text); return (
-              <button className="btn sm ghost" style={{ height: 28, padding: '0 10px', color: ya ? 'var(--blue-deep)' : undefined }} onClick={() => setGuardar(m.text)} aria-label="Guardar en favoritos">
-                <Icon name="star" size={14} fill={ya} />{ya ? 'En favoritos' : 'Guardar'}
-              </button>) })()}
           </div>
         ) : m.role === 'pagina' ? (
           <div key={i} className="card stack" style={{ ['--gap' as string]: '8px' }}>
-            <div className="row between"><strong>Página {m.n}</strong><span className="pill" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)' }}>Texto literal del libro</span></div>
+            <div className="row between"><strong>Página {m.n}</strong><Guardar item={{ tipo: 'pagina', pagina: m.n, consulta: m.titulo }} /></div>
             {m.imagen && <img src={imagenPagina(m.imagen)} alt={`Página ${m.n} del libro`} loading="lazy" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--line-2)', background: '#fff' }} />}
             {m.titulo && <span className="small mute">{m.titulo}</span>}
             <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55, fontSize: 15 }}>{m.texto || 'Esta página solo tiene imágenes, no hay texto que mostrar.'}</div>
@@ -127,6 +139,7 @@ export default function Experto() {
         ) : m.role === 'respuesta' ? (
           <div key={i} className="card stack" style={{ ['--gap' as string]: '10px' }}>
             <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6, fontSize: 15 }}><ConPaginas texto={m.texto} onPagina={(n) => { setVerConsulta(m.consulta); setVerPagina(n) }} /></div>
+            <div className="row" style={{ justifyContent: 'flex-end' }}><Guardar item={{ tipo: 'respuesta', texto: m.texto, paginas: m.paginas, consulta: m.consulta }} /></div>
             {m.paginas.length > 0 && (
               <div className="stack" style={{ ['--gap' as string]: '6px', borderTop: '1px solid var(--line-2)', paddingTop: 10 }}>
                 <span className="tiny mute">Sacado de estas páginas. Ábrelas para comprobarlo en el libro:</span>
@@ -155,7 +168,10 @@ export default function Experto() {
                         </button>
                       )}
                     </span>
-                    <button className="btn sm ghost" style={{ color: 'var(--blue-deep)' }} onClick={() => { setVerConsulta(m.consulta ?? ''); setVerPagina(h.n) }}>Ver página entera</button>
+                    <span className="row" style={{ ['--gap' as string]: '4px' }}>
+                      <Guardar item={{ tipo: 'pagina', pagina: h.n, consulta: h.titulo }} />
+                      <button className="btn sm ghost" style={{ color: 'var(--blue-deep)' }} onClick={() => { setVerConsulta(m.consulta ?? ''); setVerPagina(h.n) }}>Ver página entera</button>
+                    </span>
                   </div>
                   {h.titulo && <span className="small mute">{h.titulo}</span>}
                   <span style={{ lineHeight: 1.6, fontSize: 15, whiteSpace: 'pre-wrap' }}><Resaltado texto={h.fragmento} /></span>
@@ -183,9 +199,27 @@ export default function Experto() {
         </div>
       </div>, document.body)}
 
-      {guardar != null && <GuardarFavorito consulta={guardar} favs={favs} onClose={() => setGuardar(null)} onSaved={() => { setGuardar(null); void cargarFavs() }} />}
-      {verFavs && <Favoritos favs={favs} onClose={() => setVerFavs(false)} onChange={cargarFavs} onBuscar={(q) => { setVerFavs(false); void enviar(q) }} />}
-      {verPagina != null && <PaginaModal key={verPagina} n={verPagina} consulta={verConsulta} onClose={() => { setVerPagina(null); setVerConsulta('') }} onGo={setVerPagina} />}
+      {guardar != null && <GuardarFavorito item={guardar} favs={favs} onClose={() => setGuardar(null)} onSaved={() => { setGuardar(null); void cargarFavs() }} />}
+      {verFavs && <Favoritos favs={favs} onClose={() => setVerFavs(false)} onChange={cargarFavs} onAbrir={(f) => {
+        setVerFavs(false)
+        if (f.tipo === 'pagina' && f.pagina) { setVerConsulta(''); setVerPagina(f.pagina) }
+        else if (f.tipo === 'respuesta') setVerRespuesta(f)
+        else void enviar(f.consulta)
+      }} />}
+      {verRespuesta && (
+        <div className="modal-back" onClick={() => setVerRespuesta(null)}>
+          <div className="modal sheet stack" role="dialog" aria-label="Respuesta guardada" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 680, maxHeight: '85vh', overflowY: 'auto' }}>
+            <div className="row between"><strong>{verRespuesta.consulta}</strong><button className="btn sm ghost" onClick={() => setVerRespuesta(null)} aria-label="Cerrar"><Icon name="x" size={16} /></button></div>
+            <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6, fontSize: 15 }}><ConPaginas texto={verRespuesta.texto} onPagina={(n) => { setVerConsulta(verRespuesta.consulta); setVerPagina(n) }} /></div>
+            {verRespuesta.paginas.length > 0 && (
+              <div className="row" style={{ flexWrap: 'wrap', ['--gap' as string]: '6px' }}>
+                {verRespuesta.paginas.map((n) => <button key={n} className="btn sm ghost" onClick={() => { setVerConsulta(verRespuesta.consulta); setVerPagina(n) }}><Icon name="file" size={14} />Ver página {n}</button>)}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {verPagina != null && <PaginaModal key={verPagina} n={verPagina} consulta={verConsulta} guardar={(titulo) => <Guardar item={{ tipo: 'pagina', pagina: verPagina, consulta: titulo }} />} onClose={() => { setVerPagina(null); setVerConsulta('') }} onGo={setVerPagina} />}
     </div>
   )
 }
@@ -195,27 +229,32 @@ function carpetasDe(favs: Favorito[]) {
 }
 
 /** Guarda una búsqueda en una carpeta (existente o nueva) o sin carpeta. */
-function GuardarFavorito({ consulta, favs, onClose, onSaved }: { consulta: string; favs: Favorito[]; onClose: () => void; onSaved: () => void }) {
+function GuardarFavorito({ item, favs, onClose, onSaved }: { item: NuevoFav; favs: Favorito[]; onClose: () => void; onSaved: () => void }) {
   const toast = useToast()
   const carpetas = carpetasDe(favs)
   const [carpeta, setCarpeta] = useState('')
   const [nueva, setNueva] = useState('')
   const [busy, setBusy] = useState(false)
   const destino = nueva.trim() || carpeta
-  const yaEn = favs.filter((f) => f.consulta === consulta)
+  const yaEn = favs.filter((f) => esMismo(f, item))
   async function go() {
     setBusy(true)
-    const { error } = await supabase.from('libro_favoritos').upsert({ carpeta: destino, consulta }, { onConflict: 'coach_id,carpeta,consulta', ignoreDuplicates: true })
+    if (yaEn.some((f) => f.carpeta === destino)) { setBusy(false); toast('Ya está en esa carpeta'); return }
+    const fila: Partial<Favorito> = item.tipo === 'pagina' ? { tipo: 'pagina', pagina: item.pagina, consulta: item.consulta, carpeta: destino }
+      : { tipo: 'respuesta', texto: item.texto, paginas: item.paginas, consulta: item.consulta, carpeta: destino }
+    const { error } = await supabase.from('libro_favoritos').insert(fila)
     setBusy(false)
     if (error) { toast('No se pudo guardar'); return }
-    toast(destino ? `Guardada en ${destino}` : 'Guardada en favoritos')
+    toast(destino ? `Guardado en ${destino}` : 'Guardado en favoritos')
     onSaved()
   }
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal sheet stack" role="dialog" aria-label="Guardar en favoritos" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
         <div className="row between"><strong>Guardar en favoritos</strong><button className="btn sm ghost" onClick={onClose} aria-label="Cerrar"><Icon name="x" size={16} /></button></div>
-        <span className="small" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)', padding: '8px 12px', borderRadius: 12 }}>{consulta}</span>
+        <span className="small" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)', padding: '8px 12px', borderRadius: 12 }}>
+          {item.tipo === 'pagina' ? <><strong>Página {item.pagina}</strong>{item.consulta ? ` · ${item.consulta}` : ''}</> : <><strong>{item.consulta}</strong><br />{item.texto.slice(0, 140)}{item.texto.length > 140 ? '…' : ''}</>}
+        </span>
         {yaEn.length > 0 && <span className="tiny mute">Ya está en: {yaEn.map((f) => f.carpeta || 'Sin carpeta').join(', ')}</span>}
         <span className="small mute">Carpeta</span>
         <div className="row" style={{ flexWrap: 'wrap', ['--gap' as string]: '6px' }}>
@@ -234,7 +273,7 @@ function GuardarFavorito({ consulta, favs, onClose, onSaved }: { consulta: strin
 }
 
 /** Lista de favoritos por carpetas: tocar una búsqueda la repite; se pueden mover y borrar. */
-function Favoritos({ favs, onClose, onChange, onBuscar }: { favs: Favorito[]; onClose: () => void; onChange: () => PromiseLike<void>; onBuscar: (q: string) => void }) {
+function Favoritos({ favs, onClose, onChange, onAbrir }: { favs: Favorito[]; onClose: () => void; onChange: () => PromiseLike<void>; onAbrir: (f: Favorito) => void }) {
   const toast = useToast()
   const carpetas = carpetasDe(favs)
   const grupos = [...carpetas, ''].map((c) => ({ c, items: favs.filter((f) => f.carpeta === c) })).filter((g) => g.items.length)
@@ -261,7 +300,7 @@ function Favoritos({ favs, onClose, onChange, onBuscar }: { favs: Favorito[]; on
     <div className="modal-back" onClick={onClose}>
       <div className="modal sheet stack" role="dialog" aria-label="Favoritos" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560, maxHeight: '85vh', overflowY: 'auto' }}>
         <div className="row between"><strong>Favoritos</strong><button className="btn sm ghost" onClick={onClose} aria-label="Cerrar"><Icon name="x" size={16} /></button></div>
-        {!favs.length && <span className="small mute">Aún no tienes búsquedas guardadas. Pulsa "Guardar" debajo de cualquier búsqueda.</span>}
+        {!favs.length && <span className="small mute">Aún no tienes nada guardado. Pulsa "Guardar" en una página o en una respuesta.</span>}
         {grupos.map((g) => (
           <div key={g.c || '-'} className="stack" style={{ ['--gap' as string]: '6px' }}>
             <div className="row between">
@@ -273,7 +312,9 @@ function Favoritos({ favs, onClose, onChange, onBuscar }: { favs: Favorito[]; on
             {abiertas.has(g.c) && g.items.map((f) => (
               <div key={f.id} className="stack" style={{ ['--gap' as string]: '6px', paddingLeft: 24 }}>
                 <div className="row" style={{ ['--gap' as string]: '6px' }}>
-                  <button className="btn ghost" style={{ flex: 1, justifyContent: 'flex-start', height: 'auto', padding: '8px 12px', textAlign: 'left' }} onClick={() => onBuscar(f.consulta)}>{f.consulta}</button>
+                  <button className="btn ghost" style={{ flex: 1, justifyContent: 'flex-start', height: 'auto', padding: '8px 12px', textAlign: 'left' }} onClick={() => onAbrir(f)}>
+                    <Icon name={f.tipo === 'pagina' ? 'file' : f.tipo === 'respuesta' ? 'chat' : 'reset'} size={14} />{tituloFav(f)}
+                  </button>
                   <button className="btn sm ghost" onClick={() => setMover(mover?.id === f.id ? null : f)} aria-label="Mover a otra carpeta"><Icon name="folder" size={14} /></button>
                   <button className="btn sm ghost" onClick={() => borrar(f)} aria-label="Quitar de favoritos"><Icon name="trash" size={14} /></button>
                 </div>
@@ -322,7 +363,7 @@ function ResaltarConsulta({ texto, consulta }: { texto: string; consulta: string
   })}</>
 }
 
-function PaginaModal({ n, consulta, onClose, onGo }: { n: number; consulta: string; onClose: () => void; onGo: (n: number) => void }) {
+function PaginaModal({ n, consulta, guardar, onClose, onGo }: { n: number; consulta: string; guardar: (titulo: string) => ReactNode; onClose: () => void; onGo: (n: number) => void }) {
   const [p, setP] = useState<{ n: number; titulo: string; texto: string; imagen?: string } | null | undefined>(undefined)
   useEffect(() => { void leerPagina(n).then(setP) }, [n])
   return (
@@ -331,6 +372,7 @@ function PaginaModal({ n, consulta, onClose, onGo }: { n: number; consulta: stri
         <div className="row between">
           <strong>Página {n}</strong>
           <span className="row" style={{ ['--gap' as string]: '6px' }}>
+            {p && guardar(p.titulo)}
             <button className="btn sm ghost" onClick={() => onGo(n - 1)} disabled={n <= 1} aria-label="Página anterior"><Icon name="back" size={16} /></button>
             <button className="btn sm ghost" onClick={() => onGo(n + 1)} aria-label="Página siguiente"><Icon name="next" size={16} /></button>
             <button className="btn sm ghost" onClick={onClose} aria-label="Cerrar"><Icon name="x" size={16} /></button>
