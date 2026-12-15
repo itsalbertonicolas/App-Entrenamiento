@@ -4,7 +4,8 @@ import { type Env, getUser, json } from '../_lib'
 // Explica una búsqueda de Experto usando SOLO el texto de las páginas del libro encontradas.
 // Usa la IA gratuita de Cloudflare (Workers AI). Solo para entrenadores; cada uno lee su propia copia del libro.
 
-const MODELO = '@cf/moonshotai/kimi-k2.5'
+// Modelos gratuitos de Workers AI, en orden de preferencia: si uno falla se prueba el siguiente.
+const MODELOS = ['@cf/moonshotai/kimi-k2.5', '@cf/meta/llama-3.3-70b-instruct-fp8-fast']
 const MAX_PAGINAS = 6
 const MAX_CHARS_PAGINA = 4500
 
@@ -37,21 +38,21 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   if (!conTexto.length) return json({ texto: 'Las páginas encontradas no tienen texto (son imágenes).' })
 
   const contexto = conTexto.map((f) => `=== Página ${f.n} ===\n${f.texto.slice(0, MAX_CHARS_PAGINA)}`).join('\n\n')
-  try {
-    const out = await env.AI.run(MODELO, {
-      messages: [
-        { role: 'system', content: SISTEMA },
-        { role: 'user', content: `Páginas del libro:\n\n${contexto}\n\nPregunta: ${pregunta}` },
-      ],
-      max_tokens: 2000,
-      temperature: 0.1,
-    })
-    const texto = String(out?.choices?.[0]?.message?.content ?? out?.response ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim()
-    if (!texto) return json({ error: 'La IA no ha devuelto respuesta. Prueba otra vez.' }, 502)
-    return json({ texto })
-  } catch (e) {
-    const msg = String((e as Error)?.message ?? e)
-    if (/limit|quota|neuron|429|capacity/i.test(msg)) return json({ error: 'Se ha acabado el cupo gratis de IA de hoy. Mañana vuelve a funcionar; la búsqueda sigue disponible.' }, 429)
-    return json({ error: 'La IA no está disponible ahora mismo. Prueba en un rato.' }, 502)
+  const messages = [
+    { role: 'system', content: SISTEMA },
+    { role: 'user', content: `Páginas del libro:\n\n${contexto}\n\nPregunta: ${pregunta}` },
+  ]
+  let ultimoError = ''
+  for (const modelo of MODELOS) {
+    try {
+      const out = await env.AI.run(modelo, { messages, max_tokens: 2000 })
+      const texto = String(out?.choices?.[0]?.message?.content ?? out?.response ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim()
+      if (texto) return json({ texto })
+      ultimoError = 'respuesta vacía'
+    } catch (e) {
+      ultimoError = String((e as Error)?.message ?? e)
+      if (/limit|quota|neuron|429|capacity/i.test(ultimoError)) return json({ error: 'Se ha acabado el cupo gratis de IA de hoy. Mañana vuelve a funcionar; la búsqueda sigue disponible.' }, 429)
+    }
   }
+  return json({ error: 'La IA no está disponible ahora mismo. Prueba en un rato.', detalle: ultimoError.slice(0, 300) }, 502)
 }
