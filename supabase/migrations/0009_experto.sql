@@ -18,21 +18,25 @@ drop policy if exists p_libro on public.libro_paginas;
 create policy p_libro on public.libro_paginas for all
   using (coach_id = auth.uid() and is_coach()) with check (coach_id = auth.uid() and is_coach());
 
--- Páginas más relevantes para una consulta. Primero busca todas las palabras; si no hay nada, cualquiera de ellas.
-create or replace function public.buscar_libro(q text, k int default 8)
-returns table (n int, titulo text, texto text, rank real)
+-- Páginas más relevantes para una consulta, con fragmentos literales donde aparecen las palabras (marcadas entre [[ ]]).
+-- Primero busca todas las palabras; si no hay nada, cualquiera de ellas. Todo gratis, dentro de Postgres.
+drop function if exists public.buscar_libro(text, int);
+create or replace function public.buscar_libro(q text, k int default 10)
+returns table (n int, titulo text, fragmento text, rank real)
 language plpgsql stable security invoker set search_path = public as $$
-declare tsq tsquery := websearch_to_tsquery('spanish', q);
+declare
+  tsq tsquery := websearch_to_tsquery('spanish', q);
+  opts text := 'StartSel=[[, StopSel=]], MaxFragments=3, MaxWords=45, MinWords=20, FragmentDelimiter=" … "';
 begin
   return query
-    select p.n, p.titulo, p.texto, ts_rank_cd(p.fts, tsq) as rank
+    select p.n, p.titulo, ts_headline('spanish', p.texto, tsq, opts), ts_rank_cd(p.fts, tsq)
     from libro_paginas p where p.coach_id = auth.uid() and p.fts @@ tsq
     order by 4 desc limit k;
   if not found then
     tsq := nullif(replace(plainto_tsquery('spanish', q)::text, '&', '|'), '')::tsquery;
     if tsq is null then return; end if;
     return query
-      select p.n, p.titulo, p.texto, ts_rank_cd(p.fts, tsq) as rank
+      select p.n, p.titulo, ts_headline('spanish', p.texto, tsq, opts), ts_rank_cd(p.fts, tsq)
       from libro_paginas p where p.coach_id = auth.uid() and p.fts @@ tsq
       order by 4 desc limit k;
   end if;

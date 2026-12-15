@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { authHeaders, supabase } from '../lib/supabase'
+import { supabase } from '../lib/supabase'
 import { useSession } from '../lib/session'
 import { VISOR_POR_DEFECTO, importarLibro, leerPagina, paginasCargadas, pideLiteral } from '../lib/libro'
 import { Icon } from '../ui/Icon'
 import { useToast } from '../ui/Toast'
 
-type Bloque = { text: string; paginas: number[] }
+type Hallazgo = { n: number; titulo: string; fragmento: string }
 type Msg =
   | { role: 'user'; text: string }
-  | { role: 'assistant'; bloques: Bloque[]; consultadas?: number[] }
+  | { role: 'resultados'; hallazgos: Hallazgo[] }
+  | { role: 'aviso'; text: string }
   | { role: 'pagina'; n: number; titulo: string; texto: string }
 
 const GUARDADO = 'experto-chat'
-const EJEMPLOS = ['¿Cuántas series semanales recomienda el libro para hipertrofia?', '¿Qué pone en la página 300?', '¿Cómo se progresa con un principiante el primer mes?', '¿Qué dice sobre entrenar al fallo?']
+const EJEMPLOS = ['series semanales hipertrofia', '¿Qué pone en la página 300?', 'progresión principiante', 'entrenar al fallo']
 
-/** Experto: chat que responde solo con el libro del curso. Las páginas pedidas se muestran literales, sin IA. */
+/** Experto: buscador en forma de chat sobre el libro del curso. Todo es texto literal del libro, sin IA y sin coste. */
 export default function Experto() {
   const { profile } = useSession()
   const toast = useToast()
@@ -40,16 +41,13 @@ export default function Experto() {
       if (lit) {
         const { data } = await supabase.from('libro_paginas').select('n, titulo, texto').gte('n', lit[0]).lte('n', lit[1]).order('n')
         const pags = (data ?? []) as { n: number; titulo: string; texto: string }[]
-        setMsgs([...next, ...(pags.length ? pags.map((p) => ({ role: 'pagina' as const, ...p })) : [{ role: 'assistant' as const, bloques: [{ text: 'Esa página no existe en el libro.', paginas: [] }] }])])
+        setMsgs([...next, ...(pags.length ? pags.map((p) => ({ role: 'pagina' as const, ...p })) : [{ role: 'aviso' as const, text: 'Esa página no existe en el libro.' }])])
         return
       }
-      const historial = next.flatMap((m) => m.role === 'user' ? [{ role: 'user', text: m.text }]
-        : m.role === 'assistant' ? [{ role: 'assistant', text: m.bloques.map((b) => b.text).join('') }]
-        : [{ role: 'assistant', text: `[Página ${m.n} del libro, texto literal]\n${m.texto}` }])
-      const r = await fetch('/api/experto', { method: 'POST', headers: { ...(await authHeaders()), 'content-type': 'application/json' }, body: JSON.stringify({ mensajes: historial }) })
-      const d = (await r.json().catch(() => ({}))) as { bloques?: Bloque[]; paginas_consultadas?: number[]; error?: string }
-      if (!r.ok || !d.bloques) throw new Error(d.error ?? 'No se pudo responder')
-      setMsgs([...next, { role: 'assistant', bloques: d.bloques, consultadas: d.paginas_consultadas }])
+      const { data, error } = await supabase.rpc('buscar_libro', { q: text, k: 10 })
+      if (error) throw new Error('No se pudo buscar en el libro')
+      const hallazgos = (data ?? []) as Hallazgo[]
+      setMsgs([...next, hallazgos.length ? { role: 'resultados', hallazgos } : { role: 'aviso', text: 'El libro no menciona esas palabras. Prueba con otras (por ejemplo un sinónimo) o pide una página concreta.' }])
     } catch (e) {
       toast((e as Error).message)
       setMsgs(next.slice(0, -1)); setDraft(text)
@@ -63,7 +61,7 @@ export default function Experto() {
       <div className="row between">
         <span className="stack" style={{ ['--gap' as string]: '2px' }}>
           <h1 className="display h1">Experto</h1>
-          <span className="small mute">Responde solo con el Manual Experto en Culturismo Natural{total ? ` · ${total} páginas` : ''}</span>
+          <span className="small mute">Busca en el Manual Experto en Culturismo Natural{total ? ` · ${total} páginas` : ''}</span>
         </span>
         {msgs.length > 0 && <button className="btn sm ghost" onClick={() => setMsgs([])}><Icon name="reset" size={16} />Nueva</button>}
       </div>
@@ -71,7 +69,7 @@ export default function Experto() {
       {msgs.length === 0 && (
         <div className="card stack" style={{ maxWidth: 640 }}>
           <strong>Pregúntale lo que quieras del libro</strong>
-          <span className="small mute">Busca en las páginas del manual y te responde citando el texto. Si le pides una página, te la muestra tal cual, palabra por palabra.</span>
+          <span className="small mute">Escribe un tema o una pregunta y te enseña las páginas donde el libro habla de ello, con el texto tal cual. Si le pides una página, te la muestra entera, palabra por palabra. No usa IA ni internet: solo lo que pone el libro.</span>
           <div className="stack" style={{ ['--gap' as string]: '8px' }}>
             {EJEMPLOS.map((e) => <button key={e} className="btn ghost" style={{ justifyContent: 'flex-start', height: 'auto', padding: '10px 14px', textAlign: 'left' }} onClick={() => enviar(e)}>{e}</button>)}
           </div>
@@ -89,16 +87,18 @@ export default function Experto() {
             {m.titulo && <span className="small mute">{m.titulo}</span>}
             <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55, fontSize: 15 }}>{m.texto || 'Esta página solo tiene imágenes, no hay texto que mostrar.'}</div>
           </div>
+        ) : m.role === 'aviso' ? (
+          <div key={i} className="card small mute">{m.text}</div>
         ) : (
-          <div key={i} className="card stack" style={{ ['--gap' as string]: '8px' }}>
-            <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55, fontSize: 15 }}>
-              {m.bloques.map((b, j) => (
-                <span key={j}>{b.text}{b.paginas.map((n) => (
-                  <button key={n} className="pill press" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)', margin: '0 2px', verticalAlign: 'baseline' }} onClick={() => setVerPagina(n)}>pág. {n}</button>
-                ))}</span>
-              ))}
-            </div>
-            {!!m.consultadas?.length && <span className="tiny mute">Páginas consultadas: {m.consultadas.join(', ')}</span>}
+          <div key={i} className="stack" style={{ ['--gap' as string]: '8px' }}>
+            <span className="tiny mute">{m.hallazgos.length === 1 ? '1 página' : `${m.hallazgos.length} páginas`} del libro, de más a menos relevante · texto literal</span>
+            {m.hallazgos.map((h) => (
+              <button key={h.n} className="card stack press" style={{ ['--gap' as string]: '6px', textAlign: 'left', width: '100%' }} onClick={() => setVerPagina(h.n)}>
+                <span className="row between"><strong>Página {h.n}</strong><span className="small" style={{ color: 'var(--blue-deep)' }}>Ver página entera</span></span>
+                {h.titulo && <span className="small mute">{h.titulo}</span>}
+                <span style={{ lineHeight: 1.55, fontSize: 15, whiteSpace: 'pre-wrap' }}><Resaltado texto={h.fragmento} /></span>
+              </button>
+            ))}
           </div>
         ))}
         {busy && <div className="card small mute">Buscando en el libro…</div>}
@@ -107,7 +107,7 @@ export default function Experto() {
 
       <div className="row" style={{ position: 'sticky', bottom: 'calc(84px + env(safe-area-inset-bottom))', background: 'var(--bg)', padding: '10px 0', ['--gap' as string]: '8px', maxWidth: 760 }}>
         <label className="visually-hidden" htmlFor="experto-input">Pregunta</label>
-        <input id="experto-input" className="input" style={{ borderRadius: 999 }} placeholder="Pregunta al libro…" value={draft} disabled={busy}
+        <input id="experto-input" className="input" style={{ borderRadius: 999 }} placeholder="Busca un tema o pide una página…" value={draft} disabled={busy}
           onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void enviar() }} />
         <button className="avatar press" style={{ width: 46, height: 46, background: 'var(--blue)', color: '#fff', flexShrink: 0 }} onClick={() => enviar()} disabled={busy || !draft.trim()} aria-label="Preguntar"><Icon name="send" size={20} /></button>
       </div>
@@ -115,6 +115,11 @@ export default function Experto() {
       {verPagina != null && <PaginaModal key={verPagina} n={verPagina} onClose={() => setVerPagina(null)} onGo={setVerPagina} />}
     </div>
   )
+}
+
+/** Pinta en negrita las palabras que Postgres marca entre [[ ]]. El texto no cambia. */
+function Resaltado({ texto }: { texto: string }) {
+  return <>{texto.split(/(\[\[.*?\]\])/).map((t, i) => t.startsWith('[[') ? <mark key={i} style={{ background: 'var(--blue-soft)', color: 'inherit', borderRadius: 3 }}>{t.slice(2, -2)}</mark> : t)}</>
 }
 
 function PaginaModal({ n, onClose, onGo }: { n: number; onClose: () => void; onGo: (n: number) => void }) {

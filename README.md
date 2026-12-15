@@ -53,18 +53,17 @@ npm run build
   (cualquier texto largo y aleatorio) en Settings → Variables and Secrets.
 - Supabase se usa solo para cuentas y datos. En Supabase → Authentication → URL Configuration, la Site URL debe ser la dirección de Pages.
 
-## Experto (preguntar al libro del curso)
+## Experto (buscar en el libro del curso)
 
-Sección **Experto** del panel del entrenador: un chat que responde solo con el *Manual Experto en Culturismo Natural*.
+Sección **Experto** del panel del entrenador: un chat para consultar el *Manual Experto en Culturismo Natural*. No usa IA ni
+servicios de pago: todo lo que muestra es texto literal del libro.
 
-- **Páginas literales sin IA:** "¿qué pone en la página 300?" muestra el texto de esa página tal cual, leído de la base de datos.
-- **Preguntas:** `functions/api/experto.ts` busca en el libro (búsqueda de texto completo en español de Postgres) y pasa las páginas
-  a Claude (Claude Opus 5.5) como resultados de búsqueda con citas. Solo puede usar esas páginas: no tiene acceso a internet y cada
-  respuesta enlaza las páginas citadas.
+- **Páginas literales:** "¿qué pone en la página 300?" (o "páginas 300 a 302") muestra el texto de esas páginas tal cual.
+- **Búsqueda por tema:** la función `buscar_libro` de Postgres (búsqueda de texto completo en español) devuelve las páginas más
+  relevantes con fragmentos literales y las palabras buscadas resaltadas. Un toque abre la página entera.
 - **El libro** se guarda página a página en la tabla `libro_paginas`, privada para cada entrenador. Se carga una vez desde la propia
   pantalla Experto, que lo lee del visor online del libro. Lo que en el libro son imágenes (algunas tablas y gráficos) no tiene texto.
 
 Puesta en marcha:
 1. Ejecuta `supabase/migrations/0009_experto.sql` en el SQL Editor de Supabase.
-2. En Cloudflare Pages → Settings → Variables and Secrets añade el secreto `ANTHROPIC_API_KEY` (clave de https://platform.claude.com).
-3. Entra en Experto y pulsa "Cargar libro".
+2. Entra en Experto y pulsa "Cargar libro".
