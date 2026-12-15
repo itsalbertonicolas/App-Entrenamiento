@@ -19,6 +19,7 @@ type Favorito = { id: string; carpeta: string; consulta: string; tipo: 'pagina' 
 /** Lo que se guarda en favoritos: una página del libro o una respuesta de la IA (con su pregunta como título). */
 type NuevoFav = { tipo: 'pagina'; pagina: number; consulta: string } | { tipo: 'respuesta'; texto: string; paginas: number[]; consulta: string }
 const COLS_FAV = 'id, carpeta, consulta, tipo, pagina, texto, paginas'
+const claveFav = (x: NuevoFav) => x.tipo === 'pagina' ? `p${x.pagina}` : `r${x.texto.slice(0, 60)}`
 const esMismo = (f: Favorito, x: NuevoFav) => f.tipo === x.tipo && (x.tipo === 'pagina' ? f.pagina === x.pagina : f.texto === x.texto)
 const tituloFav = (f: Favorito | NuevoFav) => f.tipo === 'pagina' ? `Página ${f.pagina}${f.consulta ? ` · ${f.consulta}` : ''}` : f.consulta
 
@@ -35,6 +36,7 @@ export default function Experto() {
   const [favs, setFavs] = useState<Favorito[]>([])
   const [guardar, setGuardar] = useState<NuevoFav | null>(null)
   const [verRespuesta, setVerRespuesta] = useState<Favorito | null>(null)
+  const [brillo, setBrillo] = useState('')
   const [verFavs, setVerFavs] = useState(false)
   const [explicando, setExplicando] = useState<string | null>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -43,8 +45,8 @@ export default function Experto() {
   const Guardar = ({ item }: { item: NuevoFav }) => {
     const ya = favs.some((f) => esMismo(f, item))
     return (
-      <button className="btn sm ghost" style={{ height: 30, padding: '0 10px', color: ya ? 'var(--blue-deep)' : undefined }} onClick={() => setGuardar(item)} aria-label="Guardar en favoritos">
-        <Icon name="star" size={14} fill={ya} />{ya ? 'En favoritos' : 'Guardar'}
+      <button className="btn sm ghost" style={{ height: 30, padding: '0 10px' }} onClick={() => setGuardar(item)} aria-label="Guardar en favoritos">
+        <span className={`ex-star${ya ? ' on' : ''}${brillo === claveFav(item) ? ' brilla' : ''}`}><Icon name="star" size={15} fill={ya} /></span>{ya ? 'En favoritos' : 'Guardar'}
       </button>
     )
   }
@@ -199,7 +201,7 @@ export default function Experto() {
         </div>
       </div>, document.body)}
 
-      {guardar != null && <GuardarFavorito item={guardar} favs={favs} onClose={() => setGuardar(null)} onSaved={() => { setGuardar(null); void cargarFavs() }} />}
+      {guardar != null && <GuardarFavorito item={guardar} favs={favs} onClose={() => setGuardar(null)} onSaved={() => { const k = claveFav(guardar); setGuardar(null); void cargarFavs().then(() => { setBrillo(k); setTimeout(() => setBrillo(''), 900) }) }} />}
       {verFavs && <Favoritos favs={favs} onClose={() => setVerFavs(false)} onChange={cargarFavs} onAbrir={(f) => {
         setVerFavs(false)
         if (f.tipo === 'pagina' && f.pagina) { setVerConsulta(''); setVerPagina(f.pagina) }
@@ -207,8 +209,7 @@ export default function Experto() {
         else void enviar(f.consulta)
       }} />}
       {verRespuesta && (
-        <div className="modal-back" onClick={() => setVerRespuesta(null)}>
-          <div className="modal sheet stack" role="dialog" aria-label="Respuesta guardada" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 680, maxHeight: '85vh', overflowY: 'auto' }}>
+        <Capa onClose={() => setVerRespuesta(null)} label="Respuesta guardada" ancho={680}>
             <div className="row between"><strong>{verRespuesta.consulta}</strong><button className="btn sm ghost" onClick={() => setVerRespuesta(null)} aria-label="Cerrar"><Icon name="x" size={16} /></button></div>
             <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6, fontSize: 15 }}><ConPaginas texto={verRespuesta.texto} onPagina={(n) => { setVerConsulta(verRespuesta.consulta); setVerPagina(n) }} /></div>
             {verRespuesta.paginas.length > 0 && (
@@ -216,8 +217,7 @@ export default function Experto() {
                 {verRespuesta.paginas.map((n) => <button key={n} className="btn sm ghost" onClick={() => { setVerConsulta(verRespuesta.consulta); setVerPagina(n) }}><Icon name="file" size={14} />Ver página {n}</button>)}
               </div>
             )}
-          </div>
-        </div>
+        </Capa>
       )}
       {verPagina != null && <PaginaModal key={verPagina} n={verPagina} consulta={verConsulta} guardar={(titulo) => <Guardar item={{ tipo: 'pagina', pagina: verPagina, consulta: titulo }} />} onClose={() => { setVerPagina(null); setVerConsulta('') }} onGo={setVerPagina} />}
     </div>
@@ -249,8 +249,7 @@ function GuardarFavorito({ item, favs, onClose, onSaved }: { item: NuevoFav; fav
     onSaved()
   }
   return (
-    <div className="modal-back" onClick={onClose}>
-      <div className="modal sheet stack" role="dialog" aria-label="Guardar en favoritos" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
+    <Capa onClose={onClose} label="Guardar en favoritos" ancho={520}>
         <div className="row between"><strong>Guardar en favoritos</strong><button className="btn sm ghost" onClick={onClose} aria-label="Cerrar"><Icon name="x" size={16} /></button></div>
         <span className="small" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)', padding: '8px 12px', borderRadius: 12 }}>
           {item.tipo === 'pagina' ? <><strong>Página {item.pagina}</strong>{item.consulta ? ` · ${item.consulta}` : ''}</> : <><strong>{item.consulta}</strong><br />{item.texto.slice(0, 140)}{item.texto.length > 140 ? '…' : ''}</>}
@@ -267,8 +266,7 @@ function GuardarFavorito({ item, favs, onClose, onSaved }: { item: NuevoFav; fav
         <div className="field"><label htmlFor="fav-nueva">O crea una carpeta nueva</label>
           <input id="fav-nueva" className="input" placeholder="Por ejemplo: Anatomía" value={nueva} onChange={(e) => setNueva(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void go() }} /></div>
         <button className="btn" onClick={go} disabled={busy}>{busy ? 'Guardando…' : destino ? `Guardar en ${destino}` : 'Guardar sin carpeta'}</button>
-      </div>
-    </div>
+    </Capa>
   )
 }
 
@@ -297,8 +295,7 @@ function Favoritos({ favs, onClose, onChange, onAbrir }: { favs: Favorito[]; onC
     if (error) toast('No se pudo renombrar'); else await onChange()
   }
   return (
-    <div className="modal-back" onClick={onClose}>
-      <div className="modal sheet stack" role="dialog" aria-label="Favoritos" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560, maxHeight: '85vh', overflowY: 'auto' }}>
+    <Capa onClose={onClose} label="Favoritos" ancho={560}>
         <div className="row between"><strong>Favoritos</strong><button className="btn sm ghost" onClick={onClose} aria-label="Cerrar"><Icon name="x" size={16} /></button></div>
         {!favs.length && <span className="small mute">Aún no tienes nada guardado. Pulsa "Guardar" en una página o en una respuesta.</span>}
         {grupos.map((g) => (
@@ -329,8 +326,7 @@ function Favoritos({ favs, onClose, onChange, onAbrir }: { favs: Favorito[]; onC
             ))}
           </div>
         ))}
-      </div>
-    </div>
+    </Capa>
   )
 }
 
@@ -343,6 +339,19 @@ function ConPaginas({ texto, onPagina }: { texto: string; onPagina: (n: number) 
 }
 
 const MARCA = { background: '#FFE14D', color: '#1a1a1a', borderRadius: 3, padding: '0 2px', fontWeight: 600 } as const
+
+/** Ventana centrada encima de todo, con el fondo difuminado. Se pinta en el body para que nada la descoloque. */
+function Capa({ onClose, label, ancho, children }: { onClose: () => void; label: string; ancho: number; children: ReactNode }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onClose])
+  return createPortal(
+    <div className="ex-back" onClick={onClose}>
+      <div className="ex-modal stack" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} style={{ maxWidth: ancho }}>{children}</div>
+    </div>, document.body)
+}
 
 /** Resalta en amarillo las palabras que Postgres marca entre [[ ]]. El texto no cambia. */
 function Resaltado({ texto }: { texto: string }) {
@@ -367,8 +376,7 @@ function PaginaModal({ n, consulta, guardar, onClose, onGo }: { n: number; consu
   const [p, setP] = useState<{ n: number; titulo: string; texto: string; imagen?: string } | null | undefined>(undefined)
   useEffect(() => { void leerPagina(n).then(setP) }, [n])
   return (
-    <div className="modal-back" onClick={onClose}>
-      <div className="modal sheet stack" role="dialog" aria-label={`Página ${n}`} onClick={(e) => e.stopPropagation()} style={{ maxWidth: 680 }}>
+    <Capa onClose={onClose} label={`Página ${n}`} ancho={680}>
         <div className="row between">
           <strong>Página {n}</strong>
           <span className="row" style={{ ['--gap' as string]: '6px' }}>
@@ -386,8 +394,7 @@ function PaginaModal({ n, consulta, guardar, onClose, onGo }: { n: number; consu
             <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55, fontSize: 15 }}>{p.texto ? <ResaltarConsulta texto={p.texto} consulta={consulta} /> : 'Esta página solo tiene imágenes, no hay texto que mostrar.'}</div>
           </>
         )}
-      </div>
-    </div>
+    </Capa>
   )
 }
 

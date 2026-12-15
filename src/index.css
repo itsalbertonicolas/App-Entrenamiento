@@ -377,3 +377,22 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 @media (max-width: 860px) {
   .experto-bar { left: 0; padding: 10px 18px; top: calc(var(--vv-top, 0px) + var(--vv-h, 100dvh) - 66px - 72px - env(safe-area-inset-bottom)) }
 }
+
+/* Experto: ventanas centradas con el fondo difuminado */
+.ex-back { position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, 100dvh); z-index: 80; display: grid; place-items: center; padding: 16px;
+  background: rgba(11,11,18,.38); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); animation: exFade .3s ease both }
+.ex-modal { width: 100%; max-height: calc(var(--vv-h, 100dvh) - 32px); overflow-y: auto; overscroll-behavior: contain; background: #fff; border-radius: 22px; padding: 20px;
+  box-shadow: 0 30px 80px rgba(11,11,18,.28); animation: exPop .42s cubic-bezier(.2,.9,.25,1) both }
+@keyframes exFade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes exPop { from { opacity: 0; transform: translateY(14px) scale(.95) } to { opacity: 1; transform: none } }
+
+/* Estrella de favoritos: amarilla al guardar, con un pequeño destello */
+.ex-star { position: relative; display: inline-flex; color: currentColor; transition: color .25s }
+.ex-star.on { color: #F5B400 }
+.ex-star.brilla svg { animation: starPop .6s cubic-bezier(.2,.9,.3,1.4) both }
+.ex-star.brilla::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid #FFD24D; animation: starRing .6s ease-out both; pointer-events: none }
+.ex-star.brilla::after { content: ''; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 -12px #FFC21A, 11px -4px #FFD24D, 7px 10px #FFC21A, -7px 10px #FFD24D, -11px -4px #FFC21A; animation: starSpark .6s ease-out both }
+@keyframes starPop { 0% { transform: scale(.4) rotate(-20deg) } 60% { transform: scale(1.35) rotate(8deg) } 100% { transform: scale(1) rotate(0) } }
+@keyframes starRing { from { opacity: 1; transform: scale(.3) } to { opacity: 0; transform: scale(1.6) } }
+@keyframes starSpark { 0% { opacity: 0; transform: scale(.3) } 30% { opacity: 1 } 100% { opacity: 0; transform: scale(1.5) } }
