@@ -5,7 +5,7 @@ import { Icon } from '../ui/Icon'
 import { useClients, type ClientRow } from './data'
 import { supabase } from '../lib/supabase'
 import { useSession } from '../lib/session'
-import { euros, longDate } from '../lib/format'
+import { euros, longDate, cap } from '../lib/format'
 import { Loading } from '../ui/bits'
 
 export function useBusinessKpis() {
@@ -52,7 +52,7 @@ export default function Dashboard() {
     <div className="stack enter" style={{ ['--gap' as string]: '24px' }}>
       <div className="row between wrap">
         <div className="stack" style={{ ['--gap' as string]: '4px' }}>
-          <span className="small mute" style={{ textTransform: 'capitalize' }}>{longDate(new Date())}</span>
+          <span className="small mute">{cap(longDate(new Date()))}</span>
           <h1 className="display" style={{ fontSize: 30 }}>{hour < 13 ? 'Buenos días' : hour < 21 ? 'Buenas tardes' : 'Buenas noches'}, {profile?.full_name.split(' ')[0]}</h1>
         </div>
         <div className="seg">

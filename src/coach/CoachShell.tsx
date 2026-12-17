@@ -1,8 +1,9 @@
-import { NavLink, Outlet, Link, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, Link, useLocation, useOutletContext } from 'react-router-dom'
 import { Icon } from '../ui/Icon'
 import { useSession } from '../lib/session'
 import { Avatar } from '../ui/bits'
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
+import type { Inbox } from './inbox'
 import { supabase } from '../lib/supabase'
 import { useUnread } from '../lib/notify'
 import { useInbox } from './inbox'
@@ -35,6 +36,15 @@ export default function CoachShell() {
   const pending = usePendingCorrections()
   const unread = useUnread(profile?.id)
   const { inbox, reload } = useInbox()
+  // Las demás pantallas del panel se descargan en segundo plano: al tocarlas aparecen sin esperar
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void import('./Dashboard'); void import('./Clients'); void import('./ClientDetail'); void import('./Corrections'); void import('./Programs')
+      void import('./CoachMessages'); void import('./Inbox'); void import('./Experto'); void import('./Workouts'); void import('./Exercises')
+      void import('./Resources'); void import('./Business'); void import('./Challenges'); void import('./QuickReplies')
+    }, 1200)
+    return () => clearTimeout(t)
+  }, [])
   if (!profile) return null
   const badge = (k: string) => (k === 'correcciones' ? pending : k === 'mensajes' ? unread : k === 'bandeja' ? inbox?.total ?? 0 : 0)
   return (
@@ -62,7 +72,7 @@ export default function CoachShell() {
           </Link>
           <Link to="/" className="btn sm" style={{ textDecoration: 'none' }}>Mi entreno</Link>
         </div>
-        <Outlet context={{ inbox, reload }} />
+        <Suspense fallback={<div style={{ minHeight: '60vh' }} />}><Outlet context={{ inbox, reload, unread }} /></Suspense>
       </div></main>
       <nav className="tabbar coach-tabs" aria-label="Secciones">
         <NavLink to="/entrenador" end><Icon name="grid" /><span>Panel</span>{(inbox?.total ?? 0) > 0 && <span className="badge">{inbox!.total}</span>}</NavLink>
@@ -77,15 +87,21 @@ export default function CoachShell() {
 }
 
 export function More() {
+  const { inbox, unread } = useOutletContext<{ inbox: Inbox | null; unread: number }>() ?? { inbox: null, unread: 0 }
+  const count = (k: string) => (k === 'mensajes' ? unread : k === 'bandeja' ? inbox?.total ?? 0 : 0)
   return (
     <div className="stack enter">
       <h1 className="display h1">Más</h1>
-      {COACH_LINKS.filter(([k]) => ['bandeja', 'entrenamientos', 'ejercicios', 'recursos', 'mensajes', 'retos', 'negocio'].includes(k)).map(([k, l, i]) => (
-        <Link key={k} to={`/entrenador/${k}`} className="card row press" style={{ textDecoration: 'none', color: 'inherit' }}>
-          <span className="avatar" style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--blue-soft)', color: 'var(--blue)' }}><Icon name={i} size={20} /></span>
-          <strong className="grow">{l}</strong><Icon name="next" size={18} />
-        </Link>
-      ))}
+      <div className="card ios-list">
+        {COACH_LINKS.filter(([k]) => ['bandeja', 'entrenamientos', 'ejercicios', 'recursos', 'mensajes', 'retos', 'negocio'].includes(k)).map(([k, l, i]) => (
+          <Link key={k} to={`/entrenador/${k}`} className="row press" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <span className="avatar" style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--blue-soft)', color: 'var(--blue)' }}><Icon name={i} size={19} /></span>
+            <strong className="grow" style={{ fontWeight: 600 }}>{l}</strong>
+            {count(k) > 0 && <span className="pill" style={{ background: 'var(--warn)', color: '#fff' }}>{count(k)}</span>}
+            <Icon name="next" size={18} />
+          </Link>
+        ))}
+      </div>
     </div>
   )
 }

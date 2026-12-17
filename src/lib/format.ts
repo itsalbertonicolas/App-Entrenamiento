@@ -31,3 +31,5 @@ export const youtubeId = (url: string | null) => {
   const m = url.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/)
   return m ? m[1] : null
 }
+/** Primera letra en mayúscula ("jueves, 17 de diciembre" → "Jueves, 17 de diciembre"). */
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)

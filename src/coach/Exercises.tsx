@@ -22,6 +22,7 @@ export default function Exercises() {
   const [alts, setAlts] = useState<string[]>([])
   const [vid, setVid] = useState<{ video_path: string | null; poster_path: string | null }>({ video_path: null, poster_path: null })
   const [busy, setBusy] = useState<string | null>(null)
+  const [open, setOpen] = useState(false) // en el móvil el formulario se abre con «Nuevo» para ver antes la biblioteca
   const reset = () => { setF(EMPTY); setEditId(null); setAlts([]); setVid({ video_path: null, poster_path: null }) }
 
   async function pickVideo(file?: File) {
@@ -57,7 +58,7 @@ export default function Exercises() {
     } else toast(editId ? 'Ejercicio actualizado' : 'Ejercicio añadido')
     // Si se ha cambiado el vídeo, se borra el anterior
     if (old?.video_path && old.video_path !== vid.video_path) { removeMedia(old.video_path).catch(() => {}); if (old.poster_path) removeMedia(old.poster_path).catch(() => {}) }
-    reset(); reload()
+    reset(); setOpen(false); reload()
   }
   async function remove(id: string) {
     const { error } = await supabase.from('exercises').delete().eq('id', id)
@@ -81,9 +82,10 @@ export default function Exercises() {
 
   return (
     <div className="stack enter" style={{ ['--gap' as string]: '18px' }}>
-      <h1 className="display h1">Biblioteca de ejercicios</h1>
+      <div className="row between"><h1 className="display h1">Ejercicios</h1>
+        {!open && !editId && <button className="btn hide-desktop" onClick={() => setOpen(true)}><Icon name="plus" size={18} /> Nuevo</button>}</div>
       <div className="row wrap" style={{ alignItems: 'flex-start', ['--gap' as string]: '18px' }}>
-        <section className="card stack" style={{ flex: '1 1 300px' }}>
+        <section className={'card stack' + (open || editId ? ' pop' : ' hide-mobile')} style={{ flex: '1 1 300px' }}>
           <strong>{editId ? 'Editar ejercicio' : 'Añadir ejercicio'}</strong>
           {fld('name', 'Nombre')}
           <div className="field"><label>Vídeo propio</label>
@@ -117,7 +119,7 @@ export default function Exercises() {
             </select>
             <span className="tiny mute">El cliente verá un botón para cambiar a una de estas si la máquina está ocupada.</span>
           </div>
-          <div className="row">{editId && <button className="btn ghost" onClick={reset}>Cancelar</button>}<button className="btn grow" disabled={!!busy} onClick={save}>{editId ? 'Guardar cambios' : 'Añadir a la biblioteca'}</button></div>
+          <div className="row">{(editId || open) && <button className="btn ghost" onClick={() => { reset(); setOpen(false) }}>Cancelar</button>}<button className="btn grow" disabled={!!busy} onClick={save}>{editId ? 'Guardar cambios' : 'Añadir a la biblioteca'}</button></div>
         </section>
         <section className="stack" style={{ flex: '2 1 380px', minWidth: 0, ['--gap' as string]: '10px' }}>
           <input className="input" placeholder="Buscar ejercicio" aria-label="Buscar ejercicio" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -133,7 +135,7 @@ export default function Exercises() {
                   <span className="small mute">{[x.muscle_group, x.equipment].filter(Boolean).join(' · ') || 'Sin grupo'}{x.pr_reps ? ' · Récord por reps' : ''}{x.alternatives?.length ? ` · ${x.alternatives.length} ${x.alternatives.length === 1 ? 'alternativa' : 'alternativas'}` : ''}</span>
                 </span>
                 <button className="btn sm ghost" onClick={() => { setEditId(x.id); setAlts(x.alternatives ?? []); setVid({ video_path: x.video_path ?? null, poster_path: x.poster_path ?? null }); setF({ name: x.name, video_url: x.video_url ?? '', muscle_group: x.muscle_group ?? '', equipment: x.equipment ?? '', instructions: x.instructions ?? '', pr_reps: !!x.pr_reps }); document.querySelector('.shell-scroll')?.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={`Editar ${x.name}`}><Icon name="edit" size={16} /></button>
-                <button className="btn sm ghost" onClick={() => remove(x.id)} aria-label={`Borrar ${x.name}`}><Icon name="trash" size={16} /></button>
+                <button className="btn sm ghost" onClick={() => { if (confirm(`¿Borrar «${x.name}» de la biblioteca?`)) void remove(x.id) }} aria-label={`Borrar ${x.name}`}><Icon name="trash" size={16} /></button>
               </div>
             )
           })}

@@ -9,7 +9,7 @@ import { CorrectionView } from './CorrectionPlayer'
 import { useToast } from '../ui/Toast'
 
 /** Conversación privada entre un deportista y su entrenador. */
-export default function Chat({ athleteId, meId, bottomOffset = 84, composerLeft = '50%', quick }: { athleteId: string; meId: string; bottomOffset?: number; composerLeft?: string; quick?: { id: string; title: string; body: string }[] }) {
+export default function Chat({ athleteId, meId, bottomOffset = 72, composerLeft = '50%', quick }: { athleteId: string; meId: string; bottomOffset?: number; composerLeft?: string; quick?: { id: string; title: string; body: string }[] }) {
   const [msgs, setMsgs] = useState<Message[]>([])
   const [showQuick, setShowQuick] = useState(false)
   const [draft, setDraft] = useState('')
@@ -27,8 +27,11 @@ export default function Chat({ athleteId, meId, bottomOffset = 84, composerLeft 
     return () => { supabase.removeChannel(ch) }
   }, [athleteId])
 
+  const first = useRef(true)
   useEffect(() => {
-    end.current?.scrollIntoView({ behavior: 'smooth' })
+    if (!msgs.length) return
+    end.current?.scrollIntoView({ behavior: first.current ? 'auto' : 'smooth', block: 'end' })
+    first.current = false
     const unread = msgs.filter((m) => !m.read_at && m.sender_id !== meId).map((m) => m.id)
     if (unread.length) supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unread).then()
   }, [msgs, meId])
@@ -85,7 +88,7 @@ export default function Chat({ athleteId, meId, bottomOffset = 84, composerLeft 
   }
 
   return (
-    <div className="stack" style={{ ['--gap' as string]: '10px', paddingBottom: 80 }}>
+    <div className="stack" style={{ ['--gap' as string]: '10px', paddingBottom: quick && showQuick ? 130 : 80 }}>
       {msgs.length === 0 && <div className="empty small">Aún no hay mensajes. Escribe el primero.</div>}
       {msgs.map((m) => {
         const me = m.sender_id === meId
@@ -99,15 +102,15 @@ export default function Chat({ athleteId, meId, bottomOffset = 84, composerLeft 
           </div>
         )
       })}
-      <div ref={end} />
+      <div ref={end} style={{ scrollMarginBottom: 90 }} />
       {createPortal(<>
       {quick && showQuick && (
-        <div className="chat-quick pop" style={{ position: 'fixed', left: composerLeft, transform: 'translateX(-50%)', width: '100%', maxWidth: 560, bottom: `calc(${bottomOffset + 62}px + env(safe-area-inset-bottom))`, zIndex: 11 }}>
+        <div className="chat-quick chat-dock pop" style={{ left: composerLeft, ['--dock' as string]: `${bottomOffset + 62}px`, zIndex: 71 }}>
           {quick.length === 0 && <span className="small mute" style={{ padding: '4px 6px' }}>Aún no tienes respuestas rápidas.</span>}
           {quick.map((q) => <button key={q.id} className="chip" style={{ flexShrink: 0, height: 34, fontSize: 13 }} onClick={() => { setDraft(q.body); setShowQuick(false) }}>{q.title}</button>)}
         </div>
       )}
-      <div className="row chat-composer" style={{ position: 'fixed', left: composerLeft, transform: 'translateX(-50%)', width: '100%', maxWidth: 560, bottom: `calc(${bottomOffset}px + env(safe-area-inset-bottom))`, padding: '10px 12px', background: 'var(--bg)', ['--gap' as string]: '8px', zIndex: 10 }}>
+      <div className={'row chat-composer chat-dock' + (bottomOffset === 0 ? ' chat-dock-edge' : '')} style={{ left: composerLeft, ['--dock' as string]: `${bottomOffset}px`, padding: '10px 12px', ['--gap' as string]: '8px' }}>
         <label className="avatar press" style={{ width: 42, height: 42, background: '#fff', color: 'var(--ink)', cursor: 'pointer' }} aria-label="Enviar foto o vídeo">
           <Icon name="camera" size={20} />
           <input type="file" accept="image/*,video/*" className="visually-hidden" onChange={(e) => { sendFile(e.target.files?.[0]); e.target.value = '' }} />
@@ -115,7 +118,8 @@ export default function Chat({ athleteId, meId, bottomOffset = 84, composerLeft 
         {quick && <button className="avatar press" style={{ width: 42, height: 42, background: showQuick ? 'var(--blue-soft)' : '#fff', color: showQuick ? 'var(--blue)' : 'var(--ink)', flexShrink: 0 }} aria-label="Respuestas rápidas" aria-expanded={showQuick} onClick={() => setShowQuick(!showQuick)}><Icon name="bolt" size={19} /></button>}
         <label className="visually-hidden" htmlFor="chat-input">Mensaje</label>
         <input id="chat-input" className="input" style={{ borderRadius: 999, height: 42 }} placeholder={rec ? 'Grabando audio…' : 'Escribe un mensaje'} value={draft}
-          onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && sendText()} disabled={!!rec} />
+          onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && sendText()} disabled={!!rec}
+          onFocus={() => setTimeout(() => end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 350)} />
         <button className="avatar press" style={{ width: 42, height: 42, background: rec ? 'var(--warn)' : 'var(--blue)' }}
           aria-label={draft ? 'Enviar' : rec ? 'Detener y enviar audio' : 'Grabar audio'} onClick={draft ? sendText : toggleRecord}>
           <Icon name={draft ? 'send' : rec ? 'pause' : 'mic'} size={18} />

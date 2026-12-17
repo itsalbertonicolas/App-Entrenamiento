@@ -14,6 +14,10 @@ if (vv) {
     const r = document.documentElement.style
     r.setProperty('--vv-h', `${vv.height}px`)
     r.setProperty('--vv-top', `${vv.offsetTop}px`)
+    // Altura del teclado: con él abierto se esconden las pestañas de abajo y la caja de escribir queda justo encima
+    const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
+    r.setProperty('--kb', `${kb}px`)
+    document.documentElement.classList.toggle('kb-open', kb > 120)
   }
   vv.addEventListener('resize', fit)
   vv.addEventListener('scroll', fit)

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useSession } from '../lib/session'
 import { must, signedUrl, supabase, type CalendarItem } from '../lib/supabase'
 import FormSheet from './FormSheet'
-import { DAYS, addDays, iso, longDate, startOfWeek } from '../lib/format'
+import { DAYS, addDays, iso, longDate, startOfWeek, cap } from '../lib/format'
 import { KIND_LABEL, useActivities, useWeek } from './data'
 import { feelColor } from './ActivitySheet'
 import { Icon } from '../ui/Icon'
@@ -79,7 +79,7 @@ export default function Agenda() {
         })}
       </div>
       </div>
-      <span className="small mute" style={{ fontWeight: 500, textTransform: 'capitalize' }}>{longDate(sel + 'T12:00')}</span>
+      <span className="small mute" style={{ fontWeight: 500 }}>{cap(longDate(sel + 'T12:00'))}</span>
       <div key={sel} className={dir === 'l' ? 'slide-l stack' : dir === 'r' ? 'slide-r stack' : 'stack'} style={{ ['--gap' as string]: '12px' }}>
       {items && activities && day.length === 0 && dayAct.length === 0 && <div className="card empty">Nada programado. Día de descanso.<br />Pulsa <strong style={{ color: 'var(--blue)' }}>+</strong> para registrar una actividad.</div>}
       {day.map((t, idx) => {
@@ -118,7 +118,7 @@ export default function Agenda() {
             <span className="small mute">{`${a.duration_min} min`}{a.feeling ? ` · Sensación ${a.feeling}/10` : ''}</span>
             {a.notes && <span className="small" style={{ color: 'var(--mute)' }}>{a.notes}</span>}
           </span>
-          <button className="mute" aria-label="Borrar actividad" onClick={() => removeAct(a.id)} style={{ padding: 6 }}><Icon name="trash" size={18} /></button>
+          <button className="mute" aria-label="Borrar actividad" onClick={() => { if (confirm('¿Borrar esta actividad?')) void removeAct(a.id) }} style={{ padding: 6 }}><Icon name="trash" size={18} /></button>
         </div>
       ))}
       </div>

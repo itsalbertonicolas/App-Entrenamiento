@@ -38,7 +38,7 @@ export default function QuickReplies() {
 
   return (
     <div className="stack enter" style={{ ['--gap' as string]: '18px' }}>
-      <Link to="/entrenador/mensajes" className="small mute" style={{ textDecoration: 'none' }}>‹ Mensajes</Link>
+      <Link to="/entrenador/mensajes" className="back-link press"><Icon name="back" size={18} />Mensajes</Link>
       <div className="stack" style={{ ['--gap' as string]: '4px' }}>
         <h1 className="display h1">Respuestas rápidas</h1>
         <span className="small mute">Guárdalas una vez y envíalas desde el chat con un toque. Si activas «Automática», la app contesta sola cuando el mensaje del cliente contiene una de sus palabras clave. Si ninguna encaja, el mensaje te llega a ti como siempre.</span>

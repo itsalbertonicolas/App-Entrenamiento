@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { NavLink, Outlet, Link, useLocation, useSearchParams } from 'react-router-dom'
 import ActivitySheet from './ActivitySheet'
 import { Icon } from '../ui/Icon'
@@ -18,7 +18,7 @@ export default function AthleteShell() {
   const showFab = loc.pathname === '/' || loc.pathname === '/agenda'
   return (
     <div className="app-shell">
-      <div className="shell-scroll"><div className="shell-inner">
+      <div className="shell-scroll"><div className={'shell-inner' + (showFab ? ' with-fab' : '')}>
       <header className="row between" style={{ padding: '18px 20px 0' }}>
         <Link to="/perfil" className="row press" style={{ textDecoration: 'none', color: 'inherit' }} aria-label="Abrir perfil">
           <Avatar name={profile.full_name} path={profile.avatar_path} />
@@ -29,7 +29,7 @@ export default function AthleteShell() {
         </Link>
         {profile.role === 'coach' && <Link to="/entrenador" className="btn sm ghost" style={{ textDecoration: 'none' }}>Panel de entrenador</Link>}
       </header>
-      <Outlet />
+      <Suspense fallback={<div style={{ minHeight: '60vh' }} />}><Outlet /></Suspense>
       </div></div>
       {showFab && <button data-tour="fab" className="fab pop" aria-label="Registrar actividad" onClick={() => setAdding(true)}><Icon name="plus" size={28} stroke={2.6} /></button>}
       {adding && <ActivitySheet athleteId={profile.id} date={loc.pathname === '/agenda' ? params.get('d') ?? undefined : undefined} onClose={() => setAdding(false)} />}

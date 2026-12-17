@@ -67,9 +67,10 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
     <div className="stack" style={{ ['--gap' as string]: '16px' }}>
       {revision && <div className="card small pop" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)' }}>Revisión: registra tu peso, fotos y medidas de hoy.</div>}
 
-      <div className="seg evo-tabs" role="tablist">
+      {/* Las pestañas no caben todas: se deslizan, con un difuminado que indica que hay más a la derecha */}
+      <div className="seg evo-tabs more-right" role="tablist" onScroll={(e) => { const t = e.currentTarget; t.classList.toggle('more-right', t.scrollLeft + t.clientWidth < t.scrollWidth - 4) }}>
         {([['peso', 'Peso'], ['fotos', 'Fotos'], ['medidas', 'Medidas'], ['pasos', 'Pasos'], ['records', 'Récords'], ['informe', 'Informe'], ['logros', 'Logros']] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>
+          <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={(e) => { setTab(k); e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }) }}>{l}</button>
         ))}
       </div>
 
