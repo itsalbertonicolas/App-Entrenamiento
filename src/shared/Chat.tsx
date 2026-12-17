@@ -131,12 +131,12 @@ function Media({ m }: { m: Message }) {
   if (m.kind === 'video' || isCorr) {
     return (
       <>
-        {m.body && <div className="small" style={{ padding: '6px 8px 8px', fontWeight: 600 }}>{isCorr || m.body.startsWith('Corrección') ? '🎥 ' : ''}{m.body}</div>}
         <button className="chat-thumb press" onClick={() => setOpen(true)} aria-label={isCorr ? 'Ver corrección' : 'Ver vídeo'}>
           {!isCorr && <ThumbVideo path={m.media_path} />}
           <span className="chat-thumb-play"><Icon name="play" fill size={22} /></span>
           <span className="chat-thumb-tag">⤢ Ampliar</span>
         </button>
+        {m.body && <div className="small" style={{ padding: '8px 8px 4px', fontWeight: 600 }}>{m.body.startsWith('👌') ? '' : isCorr || m.body.startsWith('Corrección') ? '🎥 ' : ''}{m.body}</div>}
         {open && createPortal(
           <div className="media-viewer" role="dialog" aria-label="Vídeo">
             <button className="media-close press" onClick={() => setOpen(false)} aria-label="Cerrar"><Icon name="x" size={22} /></button>
