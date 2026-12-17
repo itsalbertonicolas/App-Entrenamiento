@@ -632,6 +632,7 @@ function AddPanel({ athleteId, date, onAdded }: { athleteId: string; date: strin
                 {k === 'message' && <textarea className="input" rows={3} placeholder="Escribe el mensaje que le llegará al chat ese día" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} aria-label="Mensaje" />}
                 {k === 'form' && (
                   <>
+                    <FormTemplates title={f.title} text={f.text} onPick={(t) => setF({ ...f, title: t.name, text: t.questions })} />
                     <input className="input" placeholder="Nombre del formulario (p. ej. Revisión semanal)" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} aria-label="Nombre del formulario" />
                     <textarea className="input" rows={4} placeholder={'Una pregunta por línea:\n¿Cómo has dormido esta semana?\n¿Has tenido molestias?'} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} aria-label="Preguntas" />
                   </>
@@ -651,6 +652,45 @@ function AddPanel({ athleteId, date, onAdded }: { athleteId: string; date: strin
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/** Plantillas de formulario: las de serie (revisión semanal y mensual) y las que guarda Alberto. */
+const BUILTIN_FORMS = [
+  { id: 'semanal', name: 'Revisión semanal', questions: ['¿Cómo valoras esta semana del 1 al 10?', '¿Cuántos entrenos has hecho de los que tenías?', '¿Cómo has dormido? (horas y calidad)', '¿Qué tal la energía y el estrés?', '¿Has tenido alguna molestia o dolor?', '¿Cómo ha ido la alimentación?', '¿Algo más que quieras contarme?'].join('\n') },
+  { id: 'mensual', name: 'Revisión mensual', questions: ['¿Cómo valoras este mes del 1 al 10?', '¿Qué es lo que mejor te ha ido?', '¿Qué es lo que más te ha costado?', '¿Notas cambios en tu cuerpo, tu fuerza o tu energía?', '¿Te ves más cerca de tu objetivo? ¿Quieres cambiarlo?', '¿Cambiarías algo del plan? (días, horarios, ejercicios)', '¿En qué puedo ayudarte más el mes que viene?'].join('\n') },
+]
+
+function FormTemplates({ title, text, onPick }: { title: string; text: string; onPick: (t: { name: string; questions: string }) => void }) {
+  const toast = useToast()
+  const { profile } = useSession()
+  const { rows, reload } = useList<{ id: string; name: string; questions: string }>('form_templates', 'id,name,questions', 'name')
+  const all = [...BUILTIN_FORMS, ...(rows ?? [])]
+  const clean = text.split('\n').map((x) => x.trim()).filter(Boolean).join('\n')
+  const known = all.some((t) => t.questions === clean)
+  async function saveTpl() {
+    const name = title.trim() || prompt('Nombre de la plantilla')?.trim()
+    if (!name) return
+    const { error } = await supabase.from('form_templates').insert({ coach_id: profile!.id, name, questions: clean })
+    if (error) return toast(error.message.includes('form_templates') ? 'Falta actualizar la base de datos para guardar plantillas.' : error.message)
+    toast('Plantilla guardada'); reload()
+  }
+  async function remove(id: string) {
+    await supabase.from('form_templates').delete().eq('id', id); reload()
+  }
+  return (
+    <div className="stack" style={{ ['--gap' as string]: '6px' }}>
+      <span className="tiny mute">Plantillas</span>
+      <div className="row wrap" style={{ ['--gap' as string]: '6px' }}>
+        {all.map((t) => (
+          <span key={t.id} className="row" style={{ ['--gap' as string]: '0px' }}>
+            <button className="chip" style={{ height: 32, fontSize: 13 }} aria-pressed={clean === t.questions} onClick={() => onPick(t)}>{t.name}</button>
+            {!BUILTIN_FORMS.includes(t as typeof BUILTIN_FORMS[number]) && <button className="press" aria-label={`Borrar plantilla ${t.name}`} style={{ color: 'var(--mute)', padding: '0 4px', display: 'inline-flex' }} onClick={() => remove(t.id)}><Icon name="x" size={13} /></button>}
+          </span>
+        ))}
+      </div>
+      {clean && !known && <button className="small" style={{ color: 'var(--blue)', fontWeight: 600, alignSelf: 'flex-start' }} onClick={saveTpl}>Guardar estas preguntas como plantilla</button>}
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { SessionProvider, useSession } from './lib/session'
 import { configured, supabase } from './lib/supabase'
@@ -6,6 +6,8 @@ import { ToastProvider, useToast } from './ui/Toast'
 import { useLiveNotifications } from './lib/notify'
 import { useScheduledMessages, useTrainingReminder } from './lib/reminder'
 import { Loading } from './ui/bits'
+import { refreshPush } from './lib/push'
+import { useOfflineSync } from './lib/offline'
 import Login from './pages/Login'
 import Invite from './pages/Invite'
 import Onboarding from './pages/Onboarding'
@@ -33,6 +35,9 @@ const Resources = lazy(() => import('./coach/Resources'))
 const CoachMessages = lazy(() => import('./coach/CoachMessages'))
 const CoachChat = lazy(() => import('./coach/CoachMessages').then((m) => ({ default: m.CoachChat })))
 const Business = lazy(() => import('./coach/Business'))
+const Inbox = lazy(() => import('./coach/Inbox'))
+const QuickReplies = lazy(() => import('./coach/QuickReplies'))
+const Challenges = lazy(() => import('./coach/Challenges'))
 
 function Gate({ children }: { children: ReactNode }) {
   const { session, profile, loading } = useSession()
@@ -41,6 +46,8 @@ function Gate({ children }: { children: ReactNode }) {
   useLiveNotifications(profile?.id, toast)
   useTrainingReminder(profile, toast)
   useScheduledMessages(profile?.id)
+  useOfflineSync(profile?.id, toast)
+  useEffect(() => { if (profile?.id) void refreshPush(profile.id) }, [profile?.id])
   if (loading) return <Loading />
   if (!session) return <Login />
   if (!profile) return (
@@ -82,6 +89,7 @@ export default function App() {
                 <Route path="/registro/:logId" element={<LogView />} />
                 <Route path="/entrenador" element={<CoachOnly><CoachShell /></CoachOnly>}>
                   <Route index element={<Dashboard />} />
+                  <Route path="bandeja" element={<Inbox />} />
                   <Route path="experto" element={<Experto />} />
                   <Route path="clientes" element={<Clients />} />
                   <Route path="clientes/:id" element={<ClientDetail />} />
@@ -92,6 +100,8 @@ export default function App() {
                   <Route path="recursos" element={<Resources />} />
                   <Route path="mensajes" element={<CoachMessages />} />
                   <Route path="mensajes/:id" element={<CoachChat />} />
+                  <Route path="respuestas" element={<QuickReplies />} />
+                  <Route path="retos" element={<Challenges />} />
                   <Route path="negocio" element={<Business />} />
                   <Route path="mas" element={<More />} />
                 </Route>

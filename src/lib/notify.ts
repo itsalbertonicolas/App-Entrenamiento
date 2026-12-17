@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { pushOn } from './push'
 
 /** Escucha notificaciones nuevas en tiempo real y las muestra (dentro de la app y, si hay permiso, del sistema). */
 export function useLiveNotifications(userId: string | undefined, toast: (m: string) => void) {
@@ -9,7 +10,7 @@ export function useLiveNotifications(userId: string | undefined, toast: (m: stri
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, (p) => {
         const n = p.new as { title: string; body: string | null; link: string | null }
         toast(n.title + (n.body ? ' · ' + n.body : ''))
-        if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+        if ('Notification' in window && Notification.permission === 'granted' && document.hidden && !pushOn()) {
           navigator.serviceWorker?.ready.then((r) => r.showNotification(n.title, { body: n.body ?? '', data: n.link, icon: '/icon-192.png' }))
             .catch(() => new Notification(n.title, { body: n.body ?? '' }))
         }

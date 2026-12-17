@@ -32,6 +32,8 @@ const P: Record<string, string> = {
   trophy: 'M8 4h8v6a4 4 0 01-8 0zM8 6H4v1a4 4 0 004 4M16 6h4v1a4 4 0 01-4 4M12 14v4M8 21h8M9 18h6',
   star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z',
   folder: 'M3 6a1 1 0 011-1h5l2 2h9a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1z',
+  trendDown: 'M3 7l6 6 4-4 8 8M14 17h7v-7',
+  bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
   history: 'M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5M12 7v5l3 2',
 }
 export function Icon({ name, size = 22, stroke = 2, fill = false }: { name: keyof typeof P | string; size?: number; stroke?: number; fill?: boolean }) {

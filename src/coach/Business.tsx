@@ -1,4 +1,10 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useClients } from './data'
+import { supabase } from '../lib/supabase'
+import { useSession } from '../lib/session'
+import { shortDate } from '../lib/format'
+import { feeStatus, type Fee } from './fees'
 import { kpisFor, useBusinessKpis, Kpi } from './Dashboard'
 import { euros } from '../lib/format'
 import { Loading } from '../ui/bits'
@@ -6,6 +12,14 @@ import { Loading } from '../ui/bits'
 export default function Business() {
   const { clients } = useClients()
   const pay = useBusinessKpis()
+  const { profile } = useSession()
+  const [fees, setFees] = useState<Fee[]>([])
+  const [pays, setPays] = useState<{ athlete_id: string; paid_on: string }[]>([])
+  useEffect(() => {
+    if (!profile) return
+    supabase.from('client_fees').select('athlete_id, amount, due_day, active').eq('coach_id', profile.id).eq('active', true).then(({ data }) => setFees((data ?? []) as Fee[]))
+    supabase.from('payments').select('athlete_id, paid_on').eq('coach_id', profile.id).order('paid_on', { ascending: false }).limit(500).then(({ data }) => setPays(data ?? []))
+  }, [profile])
   if (!clients) return <Loading />
   const months = Array.from({ length: 6 }, (_, i) => 5 - i).map((off) => {
     const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - off)
@@ -51,6 +65,16 @@ export default function Business() {
           <span className="tiny mute">Azul: altas · Naranja: bajas</span>
         </section>
       </div>
+      <section className="card stack">
+        <div className="row between"><strong>Cuotas</strong>{fees.length > 0 && <span className="small mute">{euros(fees.reduce((s, f) => s + Number(f.amount), 0))} al mes</span>}</div>
+        {fees.length === 0 && <span className="small mute">Configura la cuota mensual de cada cliente en su ficha (pestaña Pagos) y aquí verás quién está al día y quién no.</span>}
+        {fees.map((f) => ({ f, c: real.find((x) => x.id === f.athlete_id), st: feeStatus(f, pays) })).filter((x) => x.c && x.c.status === 'activo').sort((a, b) => Number(b.st.overdue) - Number(a.st.overdue) || b.st.days - a.st.days).map(({ f, c, st }) => (
+          <Link key={f.athlete_id} to={`/entrenador/clientes/${f.athlete_id}?tab=pagos`} className="list-row press" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <span className="grow"><strong style={{ fontSize: 14 }}>{c!.full_name}</strong><br /><span className="small mute">{euros(Number(f.amount))} · vence el día {f.due_day}</span></span>
+            <span className="pill" style={{ background: st.overdue ? 'var(--warn-soft)' : 'var(--blue-soft)', color: st.overdue ? 'var(--warn-deep)' : 'var(--blue-deep)' }}>{st.overdue ? `Vencida ${st.days} d` : st.paid ? `Al día · ${shortDate(st.next)}` : 'Vence hoy'}</span>
+          </Link>
+        ))}
+      </section>
       <div className="card small mute" style={{ lineHeight: 1.5 }}><strong style={{ color: 'var(--ink)' }}>Cobros:</strong> los pagos se registran a mano en la ficha de cada cliente (pestaña Pagos). El cobro automático con suscripción se podrá activar más adelante.</div>
     </div>
   )

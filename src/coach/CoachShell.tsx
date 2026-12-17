@@ -5,6 +5,7 @@ import { Avatar } from '../ui/bits'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useUnread } from '../lib/notify'
+import { useInbox } from './inbox'
 
 /** Entrenos de los últimos 14 días sin corregir. Se recalcula al cambiar de pantalla y al volver a la app. */
 function usePendingCorrections() {
@@ -24,17 +25,18 @@ function usePendingCorrections() {
 }
 
 export const COACH_LINKS = [
-  ['', 'Panel', 'grid'], ['experto', 'Experto', 'chat'], ['clientes', 'Clientes', 'users'], ['correcciones', 'Correcciones', 'edit'], ['programas', 'Programas', 'calendar'],
+  ['', 'Panel', 'grid'], ['bandeja', 'Bandeja', 'bell'], ['experto', 'Experto', 'chat'], ['clientes', 'Clientes', 'users'], ['correcciones', 'Correcciones', 'edit'], ['programas', 'Programas', 'calendar'],
   ['entrenamientos', 'Entrenamientos', 'dumbbell'], ['ejercicios', 'Ejercicios', 'play'], ['recursos', 'Recursos', 'file'],
-  ['mensajes', 'Mensajes', 'chat'], ['negocio', 'Negocio', 'euro'],
+  ['mensajes', 'Mensajes', 'chat'], ['retos', 'Retos', 'trophy'], ['negocio', 'Negocio', 'euro'],
 ] as const
 
 export default function CoachShell() {
   const { profile } = useSession()
   const pending = usePendingCorrections()
   const unread = useUnread(profile?.id)
+  const { inbox, reload } = useInbox()
   if (!profile) return null
-  const badge = (k: string) => (k === 'correcciones' ? pending : k === 'mensajes' ? unread : 0)
+  const badge = (k: string) => (k === 'correcciones' ? pending : k === 'mensajes' ? unread : k === 'bandeja' ? inbox?.total ?? 0 : 0)
   return (
     <div className="coach">
       <aside className="coach-side">
@@ -60,10 +62,10 @@ export default function CoachShell() {
           </Link>
           <Link to="/" className="btn sm" style={{ textDecoration: 'none' }}>Mi entreno</Link>
         </div>
-        <Outlet />
+        <Outlet context={{ inbox, reload }} />
       </div></main>
       <nav className="tabbar coach-tabs" aria-label="Secciones">
-        <NavLink to="/entrenador" end><Icon name="grid" /><span>Panel</span></NavLink>
+        <NavLink to="/entrenador" end><Icon name="grid" /><span>Panel</span>{(inbox?.total ?? 0) > 0 && <span className="badge">{inbox!.total}</span>}</NavLink>
         <NavLink to="/entrenador/experto"><Icon name="chat" /><span>Experto</span></NavLink>
         <NavLink to="/entrenador/clientes"><Icon name="users" /><span>Clientes</span></NavLink>
         <NavLink to="/entrenador/correcciones"><Icon name="edit" /><span>Corregir</span>{pending > 0 && <span className="badge">{pending}</span>}</NavLink>
@@ -78,7 +80,7 @@ export function More() {
   return (
     <div className="stack enter">
       <h1 className="display h1">Más</h1>
-      {COACH_LINKS.filter(([k]) => ['entrenamientos', 'ejercicios', 'recursos', 'mensajes', 'negocio'].includes(k)).map(([k, l, i]) => (
+      {COACH_LINKS.filter(([k]) => ['bandeja', 'entrenamientos', 'ejercicios', 'recursos', 'mensajes', 'retos', 'negocio'].includes(k)).map(([k, l, i]) => (
         <Link key={k} to={`/entrenador/${k}`} className="card row press" style={{ textDecoration: 'none', color: 'inherit' }}>
           <span className="avatar" style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--blue-soft)', color: 'var(--blue)' }}><Icon name={i} size={20} /></span>
           <strong className="grow">{l}</strong><Icon name="next" size={18} />
