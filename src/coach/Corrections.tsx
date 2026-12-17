@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { must, supabase, signedUrl } from '../lib/supabase'
+import { must, supabase, signedUrl, removeMedia } from '../lib/supabase'
 import { useSession } from '../lib/session'
 import { longDate, num, shortDate } from '../lib/format'
 import { Loading } from '../ui/bits'
@@ -61,9 +61,28 @@ export default function Corrections() {
     setEditing(null); setText(''); loadLog(); loadLogs()
   }
 
+  /** Quita el entreno de Correcciones: borra sus vídeos de técnica y sus correcciones (las series del cliente no se tocan). */
+  async function removeLog(l: Log) {
+    if (!window.confirm(`¿Eliminar los vídeos y correcciones de «${l.workouts?.name ?? 'Entrenamiento'}» de ${l.profiles.full_name}? No se puede deshacer.`)) return false
+    try {
+      const vs = await must(supabase.from('technique_videos').select('id, path').eq('log_id', l.id)) as { id: string; path: string }[]
+      const cs = await must(supabase.from('corrections').select('id, video_path').eq('log_id', l.id)) as { id: string; video_path: string | null }[]
+      await must(supabase.from('corrections').delete().eq('log_id', l.id))
+      await must(supabase.from('technique_videos').delete().eq('log_id', l.id))
+      await Promise.all([...vs.map((v) => v.path), ...cs.flatMap((c) => (c.video_path ? [c.video_path] : []))].map((p) => removeMedia(p).catch(() => {})))
+      setLogs((all) => all?.filter((x) => x.id !== l.id) ?? null)
+      if (sel === l.id) setParams({})
+      toast('Eliminado')
+      return true
+    } catch (e) { toast((e as Error).message); return false }
+  }
+
   if (!logs) return <Loading />
   // Pendientes: entrenos con vídeos de técnica (de un ejercicio) que aún no tienen corrección
-  const visible = logs.filter((l) => !onlyPending || (!l.corrections.length && !!l.technique_videos?.some((v) => v.exercise_id)) || l.id === sel)
+  // Todos: entrenos con vídeos o con correcciones (cualquier otro entreno se abre desde la ficha del cliente)
+  const visible = logs.filter((l) => l.id === sel || (onlyPending
+    ? !l.corrections.length && !!l.technique_videos?.some((v) => v.exercise_id)
+    : l.corrections.length > 0 || !!l.technique_videos?.length))
   const cur = logs.find((l) => l.id === sel)
   const byEx = new Map<string, SetLog[]>()
   sets.forEach((s) => byEx.set(s.exercise_id, [...(byEx.get(s.exercise_id) ?? []), s]))
@@ -78,12 +97,15 @@ export default function Corrections() {
         <div className={`stack ${sel ? 'hide-mobile' : ''}`} style={{ flex: '1 1 260px', ['--gap' as string]: '8px' }}>
           {visible.length === 0 && <div className="card empty">{onlyPending ? 'No hay vídeos de técnica pendientes. ¡Bien!' : 'Aún no hay entrenos.'}</div>}
           {visible.map((l) => (
-            <button key={l.id} className="stack press" onClick={() => setParams({ log: l.id })}
-              style={{ textAlign: 'left', borderRadius: 16, padding: 14, ['--gap' as string]: '4px', background: l.id === sel ? 'var(--blue)' : '#fff', color: l.id === sel ? '#fff' : 'var(--ink)' }}>
+            <SwipeRow key={l.id} onDelete={() => removeLog(l)}>
+            <button className="stack press" onClick={() => setParams({ log: l.id })}
+              style={{ width: '100%', textAlign: 'left', borderRadius: 16, padding: 14, ['--gap' as string]: '4px', background: l.id === sel ? 'var(--blue)' : '#fff', color: l.id === sel ? '#fff' : 'var(--ink)' }}>
               <span className="row between"><strong style={{ fontSize: 14 }}>{l.profiles.full_name}</strong><span className="tiny" style={{ fontWeight: 700 }}>{l.corrections.length ? 'Corregido' : l.technique_videos?.some((v) => v.exercise_id) ? 'Pendiente' : ''}</span></span>
               <span className="small" style={{ opacity: .75 }}>{l.workouts?.name ?? 'Entrenamiento'} · {shortDate(l.performed_at)}{l.technique_videos?.length ? ` · 🎥 ${l.technique_videos.length} vídeo${l.technique_videos.length > 1 ? 's' : ''}` : ''}</span>
             </button>
+            </SwipeRow>
           ))}
+          {visible.length > 0 && <span className="tiny mute" style={{ textAlign: 'center' }}>Desliza a la izquierda para eliminar</span>}
         </div>
         {cur && (
           <div className="stack" style={{ flex: '3 1 420px', minWidth: 0, ['--gap' as string]: '12px' }} key={sel}>
@@ -138,6 +160,34 @@ export default function Corrections() {
           exercises={[...byEx.entries()].map(([id, l]) => ({ id, name: l[0]!.exercises.name }))} defaultExercise={studio.v.exercise_id}
           onClose={() => setStudio(null)} onSaved={() => { setStudio(null); loadLog(); loadLogs() }} />
       )}
+    </div>
+  )
+}
+
+/** Fila que se desliza a la izquierda para mostrar una X roja de eliminar (también con el ratón). */
+function SwipeRow({ children, onDelete }: { children: React.ReactNode; onDelete: () => Promise<boolean> }) {
+  const W = 76
+  const [x, setX] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const drag = useRef<{ x0: number; y0: number; base: number; on: boolean } | null>(null)
+  const moved = useRef(false)
+  return (
+    <div style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', touchAction: 'pan-y' }}
+      onPointerDown={(e) => { drag.current = { x0: e.clientX, y0: e.clientY, base: x, on: false }; moved.current = false }}
+      onPointerMove={(e) => {
+        const d = drag.current; if (!d) return
+        const dx = e.clientX - d.x0, dy = e.clientY - d.y0
+        if (!d.on) { if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) { d.on = true; moved.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) } else if (Math.abs(dy) > 8) { drag.current = null; return } else return }
+        setX(Math.max(-W * 1.4, Math.min(0, d.base + dx)))
+      }}
+      onPointerUp={() => { const d = drag.current; drag.current = null; if (d?.on) setX((v) => (v < -W / 2 ? -W : 0)) }}
+      onPointerCancel={() => { drag.current = null; setX((v) => (v < -W / 2 ? -W : 0)) }}
+      onClickCapture={(e) => { if ((e.target as HTMLElement).closest('[data-swipe-del]')) return; if (moved.current) { e.preventDefault(); e.stopPropagation(); moved.current = false } else if (x !== 0) { e.preventDefault(); e.stopPropagation(); setX(0) } }}>
+      <button data-swipe-del aria-label="Eliminar" disabled={busy} onClick={async (e) => { e.stopPropagation(); setBusy(true); const ok = await onDelete(); setBusy(false); if (!ok) setX(0) }}
+        style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: W, background: '#DC2626', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 26, fontWeight: 700, opacity: x < 0 ? 1 : 0 }}>
+        {busy ? '…' : '✕'}
+      </button>
+      <div style={{ transform: `translateX(${x}px)`, transition: drag.current?.on ? 'none' : 'transform .25s var(--ease)', position: 'relative' }}>{children}</div>
     </div>
   )
 }
