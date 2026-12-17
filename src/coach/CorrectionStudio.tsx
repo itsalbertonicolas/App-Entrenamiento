@@ -37,6 +37,22 @@ export default function CorrectionStudio({ src, videoPath, videoId, athleteId, l
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
 
+  // Micrófono preparado al abrir el estudio: en iPhone, encender el micro por primera vez reconfigura el audio
+  // del sistema y puede pausar el vídeo y cortar el micro a los pocos segundos. Si ya está encendido antes de grabar,
+  // ese corte ocurre (si ocurre) antes de empezar, y la grabación usa un micro estable.
+  const micRef = useRef<MediaStream | null>(null)
+  const getMic = async () => {
+    const live = micRef.current?.getAudioTracks()[0]
+    if (live && live.readyState === 'live') return micRef.current!
+    setAudioSession('play-and-record') // si antes se escuchó una corrección, el iPhone tendría el micro bloqueado
+    micRef.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+    return micRef.current
+  }
+  useEffect(() => {
+    getMic().catch(() => { /* se vuelve a pedir al pulsar Grabar */ })
+    return () => { micRef.current?.getTracks().forEach((tr) => tr.stop()); micRef.current = null; setAudioSession('auto') }
+  }, []) // eslint-disable-line
+
   // Anota lo que hace el entrenador mientras graba (momento en ms desde que empezó a grabar)
   const now = () => (recRef.current ? performance.now() - recRef.current.start : 0)
   const log = (e: Record<string, unknown>) => { if (recRef.current) recRef.current.events.push({ t: now(), ...e } as CorrEvent) }
@@ -110,8 +126,7 @@ export default function CorrectionStudio({ src, videoPath, videoId, athleteId, l
 
   async function startRec() {
     try {
-      setAudioSession('play-and-record') // si antes se escuchó una corrección, el iPhone tendría el micro bloqueado
-      const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      const mic = await getMic()
       const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported(m))
       const r = new MediaRecorder(mic, mime ? { mimeType: mime, audioBitsPerSecond: 64_000 } : undefined)
       const chunks: Blob[] = []
@@ -119,7 +134,6 @@ export default function CorrectionStudio({ src, videoPath, videoId, athleteId, l
       const v = video.current!
       const startState = { vt: v.currentTime, playing: !v.paused, rate: speed, strokes: strokes.current.map((x) => ({ ...x, pts: [...x.pts] })) }
       r.onstop = () => {
-        mic.getTracks().forEach((tr) => tr.stop())
         const info = recRef.current; recRef.current = null
         const blob = new Blob(chunks, { type: (r.mimeType || mime || 'audio/webm').split(';')[0] })
         const data: CorrectionData = {
@@ -127,11 +141,14 @@ export default function CorrectionStudio({ src, videoPath, videoId, athleteId, l
           aspect: v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9,
           start: startState, events: info?.events ?? [],
         }
-        setAudioSession('auto')
         setResult({ blob, url: URL.createObjectURL(blob), data })
       }
       const mt = mic.getAudioTracks()[0]
-      if (mt) { mt.onended = () => toast('El móvil ha cortado el micrófono. Vuelve a grabar.'); mt.onmute = () => toast('El micrófono se ha silenciado') }
+      if (mt) {
+        // Si el iPhone corta el micro a mitad, se para la grabación (en vez de seguir grabando silencio)
+        mt.onended = () => { if (r.state === 'recording') { stopRef.current(); toast('El iPhone ha cortado el micrófono. Pulsa «Repetir» y vuelve a grabar.') } }
+        mt.onmute = () => toast('El micrófono se ha silenciado')
+      }
       r.start()
       recRef.current = { start: performance.now(), events: [] }
       setElapsed(0); setRec({ r, mic, start: Date.now() })
@@ -140,12 +157,14 @@ export default function CorrectionStudio({ src, videoPath, videoId, athleteId, l
       toast(n === 'NotAllowedError' ? 'El navegador no deja usar el micrófono. Permítelo en Ajustes > Safari > Micrófono.' : `No se pudo empezar a grabar (${n || (e as Error).message}). Cierra y abre la app.`)
     }
   }
+  const stopRef = useRef(() => {})
   const stopRec = () => {
     const v = video.current
     if (v && !v.paused) { v.pause(); log({ k: 'pause', vt: v.currentTime }) }
     setPlaying(false)
     rec?.r.stop(); setRec(null)
   }
+  stopRef.current = stopRec
 
   async function save() {
     if (!result) return
