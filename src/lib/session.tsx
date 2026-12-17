@@ -27,7 +27,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // No se puede consultar Supabase dentro de este aviso (se bloquea): lo dejamos para justo después.
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
       // Al cerrar sesión se borran los datos guardados para el modo sin conexión
-      if (e === 'SIGNED_OUT') { void caches?.delete('supabase-api'); Object.keys(localStorage).filter((k) => k.startsWith('doryoku-w-') || k.startsWith('doryoku-hist-')).forEach((k) => localStorage.removeItem(k)) }
+      if (e === 'SIGNED_OUT') { if (typeof caches !== 'undefined') void caches.delete('supabase-api'); Object.keys(localStorage).filter((k) => k.startsWith('doryoku-w-') || k.startsWith('doryoku-hist-')).forEach((k) => localStorage.removeItem(k)) }
       setTimeout(() => { load(s) }, 0)
     })
     return () => sub.subscription.unsubscribe()

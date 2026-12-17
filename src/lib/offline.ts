@@ -70,9 +70,9 @@ export const pendingCount = () => (read<Outbox[]>(OUT) ?? []).length
 
 let flushing = false
 /** Envía los entrenos guardados sin conexión. Devuelve cuántos se han enviado. */
-export async function flushOutbox(): Promise<number> {
+export async function flushOutbox(athleteId: string): Promise<number> {
   if (flushing || !navigator.onLine) return 0
-  const list = read<Outbox[]>(OUT) ?? []
+  const list = (read<Outbox[]>(OUT) ?? []).filter((o) => o.athleteId === athleteId) // solo los del usuario que ha iniciado sesión
   if (!list.length) return 0
   flushing = true
   let sent = 0
@@ -109,7 +109,7 @@ export function useOfflineSync(athleteId: string | undefined, toast: (m: string)
   const online = useOnline()
   useEffect(() => {
     if (!athleteId || !online) return
-    flushOutbox().then((n) => { if (n) toast(n === 1 ? 'Entreno sin conexión enviado' : `${n} entrenos sin conexión enviados`) })
+    flushOutbox(athleteId).then((n) => { if (n) toast(n === 1 ? 'Entreno sin conexión enviado' : `${n} entrenos sin conexión enviados`) })
       .finally(() => { void prefetchUpcoming(athleteId) })
   }, [athleteId, online, toast])
 }
