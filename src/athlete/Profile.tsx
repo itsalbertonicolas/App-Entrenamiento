@@ -6,7 +6,9 @@ import { must, supabase, upload, signedUrl, removeMedia } from '../lib/supabase'
 import { loadCustomSound, playBuffer, playImpacts, unlockAudio } from '../lib/sfx'
 import { Avatar, Sheet, Switch } from '../ui/bits'
 import { useToast } from '../ui/Toast'
+import { Icon } from '../ui/Icon'
 import { BUILD } from '../lib/updater'
+import { deleteMyAccount, downloadMyData } from '../lib/account'
 import { disablePush, enablePush, generateVapid, pushOn, pushSupported, serverKey } from '../lib/push'
 
 const PREFS = [['entreno', 'Recordatorio de entreno'], ['mensajes', 'Mensajes'], ['correcciones', 'Correcciones'], ['revisiones', 'Revisiones']] as const
@@ -124,6 +126,7 @@ export default function Profile() {
         </div>
       </section>
       {profile.role === 'client' && <button className="btn white" onClick={() => { startTour(); nav('/') }}>Ver otra vez el tour de la app</button>}
+      {profile.role === 'client' && <MyData userId={profile.id} />}
       <button className="btn white" style={{ color: '#C2410C' }} onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
       <span className="tiny mute" style={{ textAlign: 'center' }}>Versión del {new Date(BUILD).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
     </Sheet>
@@ -156,6 +159,37 @@ function PushSetup() {
           ))}
           <span className="small mute">Después vuelve a desplegar la última versión (Despliegues → Reintentar) y este recuadro desaparecerá. Si cierras esta pantalla antes de copiarlas, genera unas nuevas.</span>
         </>
+      )}
+    </section>
+  )
+}
+
+/** Descargar mis datos y borrar mi cuenta (solo clientes). */
+function MyData({ userId }: { userId: string }) {
+  const toast = useToast()
+  const [ask, setAsk] = useState(false)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function download() {
+    try { await downloadMyData(userId); toast('Descargando tus datos') } catch (e) { toast((e as Error).message) }
+  }
+  async function remove() {
+    setBusy(true)
+    try { await deleteMyAccount(); location.replace('/') } catch (e) { toast((e as Error).message); setBusy(false) }
+  }
+  return (
+    <section className="card stack" style={{ ['--gap' as string]: '10px' }}>
+      <strong>Tus datos</strong>
+      <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={download}><Icon name="download" size={16} /> Descargar mis datos</button>
+      {!ask ? <button className="small" style={{ color: '#DC2626', fontWeight: 600, alignSelf: 'flex-start' }} onClick={() => setAsk(true)}>Borrar mi cuenta</button> : (
+        <div className="stack pop" style={{ ['--gap' as string]: '8px', background: '#FEF2F2', borderRadius: 14, padding: 12 }}>
+          <span className="small" style={{ color: '#991B1B' }}>Se borrarán tu cuenta y todos tus datos: entrenos, medidas, fotos, vídeos y mensajes. <strong>No se puede deshacer.</strong> Si quieres conservar una copia, descárgala antes.</span>
+          <input className="input" placeholder="Escribe BORRAR para confirmar" aria-label="Escribe BORRAR para confirmar" value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="row" style={{ ['--gap' as string]: '8px' }}>
+            <button className="btn sm ghost grow" onClick={() => { setAsk(false); setText('') }} disabled={busy}>Cancelar</button>
+            <button className="btn sm grow" style={{ background: '#DC2626' }} disabled={text.trim().toUpperCase() !== 'BORRAR' || busy} onClick={remove}>{busy ? 'Borrando…' : 'Borrar para siempre'}</button>
+          </div>
+        </div>
       )}
     </section>
   )
