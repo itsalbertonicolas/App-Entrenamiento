@@ -89,7 +89,7 @@ function Builder({ program, onDone }: { program: Program | null; onDone: () => v
   const label = (i: Item) => i.kind === 'workout' ? workouts?.find((w) => w.id === i.workout_id)?.name ?? 'Entreno' : i.title ?? TOOLS.find((t) => t[0] === i.kind)![1]
   return (
     <div className="stack enter" style={{ ['--gap' as string]: '16px' }}>
-      <button className="small mute" style={{ alignSelf: 'flex-start' }} onClick={onDone}>‹ Programas</button>
+      <button className="back-link press" onClick={onDone}><Icon name="back" size={18} />Programas</button>
       <h1 className="display h1">{program ? 'Editar programa' : 'Nuevo programa'}</h1>
       <div className="row wrap" style={{ alignItems: 'flex-end' }}>
         <div className="field grow" style={{ minWidth: 0, flexBasis: 200 }}><label htmlFor="pg-n">Nombre</label><input id="pg-n" className="input" placeholder="Ej.: Fuerza 4 semanas" value={name} onChange={(e) => setName(e.target.value)} /></div>

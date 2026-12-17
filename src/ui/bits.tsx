@@ -63,7 +63,7 @@ export function Sheet({ children, onClose, title }: { children: ReactNode; onClo
   return (
     <div className="overlay sheet" role="dialog" aria-label={title}>
       <div className="overlay-inner page stack" style={{ ['--gap' as string]: '16px' }}>
-        <button className="mute" style={{ alignSelf: 'flex-start', fontSize: 14 }} onClick={onClose}>Cerrar</button>
+        <button className="back-link press" onClick={onClose}>Cerrar</button>
         {title && <h1 className="display h1">{title}</h1>}
         {children}
       </div>

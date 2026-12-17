@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { must, supabase, signedUrl, removeMedia, copyMedia } from '../lib/supabase'
 import { useSession } from '../lib/session'
-import { longDate, num, shortDate } from '../lib/format'
+import { longDate, num, shortDate, cap } from '../lib/format'
 import { Loading } from '../ui/bits'
 import { useToast } from '../ui/Toast'
 import { Icon } from '../ui/Icon'
@@ -163,7 +163,7 @@ export default function Corrections() {
           ) : (<>
           {!onlyPending && client && (
             <div className="row between" style={{ ['--gap' as string]: '8px' }}>
-              <button className="small mute" onClick={() => setParams({})}>‹ Todos los clientes</button>
+              <button className="back-link press" onClick={() => setParams({})}><Icon name="back" size={18} />Todos los clientes</button>
               <span className="small" style={{ fontWeight: 700 }}>{clients?.find((c) => c.id === client)?.name ?? ''} · {logs.reduce((a, l) => a + l.corrections.length, 0)} correcciones</span>
             </div>
           )}
@@ -182,9 +182,9 @@ export default function Corrections() {
         </div>
         {cur && (
           <div className="stack" style={{ flex: '3 1 420px', minWidth: 0, ['--gap' as string]: '12px' }} key={sel}>
-            <button className="small mute hide-desktop" style={{ alignSelf: 'flex-start' }} onClick={() => setParams(client ? { cliente: client } : {})}>‹ Volver</button>
+            <button className="back-link press hide-desktop" onClick={() => setParams(client ? { cliente: client } : {})}><Icon name="back" size={18} />Volver</button>
             <div className="stack" style={{ ['--gap' as string]: '2px' }}><strong style={{ fontSize: 18 }}>{cur.profiles.full_name} · {cur.workouts?.name ?? 'Entrenamiento'}</strong>
-              <span className="small mute" style={{ textTransform: 'capitalize' }}>{longDate(cur.performed_at)}</span></div>
+              <span className="small mute">{cap(longDate(cur.performed_at))}</span></div>
             {(() => {
               const left = [...byEx.keys()].filter((id) => !corr.some((x) => x.exercise_id === id))
               return left.length > 1 && (

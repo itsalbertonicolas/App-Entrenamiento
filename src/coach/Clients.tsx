@@ -45,7 +45,7 @@ export default function Clients() {
         )}
       </section>
       <div className="row wrap">
-        <input className="input" style={{ maxWidth: 280 }} placeholder="Buscar cliente" aria-label="Buscar cliente" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input" type="search" style={{ flex: '1 1 220px', maxWidth: 420 }} placeholder="Buscar cliente" aria-label="Buscar cliente" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="seg">
           {(['activo', 'pausado', 'baja', 'todos'] as const).map((f) => <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f[0]!.toUpperCase() + f.slice(1)}</button>)}
         </div>

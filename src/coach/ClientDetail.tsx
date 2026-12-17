@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { must, supabase, type Profile } from '../lib/supabase'
 import { useSession } from '../lib/session'
-import { euros, iso, longDate, num, shortDate } from '../lib/format'
+import { euros, iso, longDate, num, shortDate, cap } from '../lib/format'
 import { hardColor, useStreak } from '../lib/training'
 import { Avatar, LineChart, Loading } from '../ui/bits'
 import { Icon } from '../ui/Icon'
@@ -30,7 +30,7 @@ export default function ClientDetail() {
 
   return (
     <div className="stack enter" style={{ ['--gap' as string]: '14px' }}>
-      <Link to="/entrenador/clientes" className="small mute" style={{ textDecoration: 'none' }}>‹ Clientes</Link>
+      <Link to="/entrenador/clientes" className="back-link press"><Icon name="back" size={18} />Clientes</Link>
       <div className="row" style={{ ['--gap' as string]: '12px' }}>
         <Avatar name={p.full_name} path={p.avatar_path} size={46} />
         <div className="stack grow" style={{ ['--gap' as string]: '1px', minWidth: 0 }}>
@@ -122,7 +122,7 @@ function LogsTab({ athleteId }: { athleteId: string }) {
       <section className="card" style={{ padding: '4px 16px' }}>
         {logs.map((l) => (
           <Link key={l.id} to={`/entrenador/correcciones?log=${l.id}`} className="list-row press" style={{ textDecoration: 'none', color: 'inherit' }}>
-            <span className="stack grow" style={{ ['--gap' as string]: '2px' }}><strong style={{ fontSize: 14 }}>{l.workouts?.name ?? 'Entrenamiento'}</strong><span className="small mute" style={{ textTransform: 'capitalize' }}>{longDate(l.performed_at)}</span></span>
+            <span className="stack grow" style={{ ['--gap' as string]: '2px' }}><strong style={{ fontSize: 14 }}>{l.workouts?.name ?? 'Entrenamiento'}</strong><span className="small mute" >{cap(longDate(l.performed_at))}</span></span>
             {l.rating != null && <span className="pill" style={{ background: `color-mix(in srgb, ${hardColor(l.rating)} 16%, white)`, color: hardColor(l.rating), fontWeight: 700 }}>{l.rating}/10</span>}
             <span className="pill" style={{ background: l.corrections.length ? 'var(--blue-soft)' : 'var(--line-2)', color: l.corrections.length ? 'var(--blue-deep)' : 'var(--mute)' }}>{l.corrections.length ? 'Corregido' : 'Sin corregir'}</span>
           </Link>

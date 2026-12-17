@@ -159,7 +159,7 @@ export default function WorkoutSession() {
       <div className="overlay-inner">
         <div style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--bg)', padding: '16px 20px 10px' }} className="stack">
           <div className="row between">
-            <button className="mute" onClick={() => {
+            <button className="back-link press" onClick={() => {
               const typed = all.some((r) => r.done || r.weight || r.reps || r.rir) || Object.values(notes).some((n) => n.trim())
               if (typed) setLeaveAsk(true); else nav(-1)
             }}>Cerrar</button>

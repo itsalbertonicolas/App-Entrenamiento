@@ -78,7 +78,7 @@ function Editor({ w, onDone }: { w: Workout | null; onDone: () => void }) {
   const exName = (id: string) => exercises.find((e) => e.id === id)?.name ?? '—'
   return (
     <div className="stack enter" style={{ ['--gap' as string]: '16px', maxWidth: 820 }}>
-      <button className="small mute" style={{ alignSelf: 'flex-start' }} onClick={onDone}>‹ Entrenamientos</button>
+      <button className="back-link press" onClick={onDone}><Icon name="back" size={18} />Entrenamientos</button>
       <div className="field"><label htmlFor="w-n">Nombre</label><input id="w-n" className="input" placeholder="Ej.: Día A · Pierna" value={name} onChange={(e) => setName(e.target.value)} /></div>
       <div className="field"><label htmlFor="w-no">Indicaciones generales (opcional)</label><textarea id="w-no" className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       {exercises.length === 0 ? <div className="card empty">Primero añade ejercicios en tu <Link to="/entrenador/ejercicios">biblioteca</Link>.</div> : (

@@ -61,7 +61,7 @@ export default function Resources() {
             <span className="avatar" style={{ width: 40, height: 40, borderRadius: 12, background: r.kind === 'pdf' ? 'var(--ink)' : 'var(--blue-soft)', color: r.kind === 'pdf' ? '#fff' : 'var(--blue)', fontSize: 10 }}>{r.kind === 'pdf' ? 'PDF' : <Icon name={r.kind === 'video' ? 'play' : 'file'} size={18} />}</span>
             <span className="stack grow" style={{ ['--gap' as string]: '2px' }}><strong style={{ fontSize: 14 }}>{r.title}</strong><span className="small mute">Compartido con {r.resource_assignments.length}</span></span>
             <button className="btn sm" onClick={() => setOpen(open === r.id ? null : r.id)}>Compartir</button>
-            <button className="btn sm ghost" aria-label="Borrar" onClick={() => remove(r)}><Icon name="trash" size={14} /></button>
+            <button className="btn sm ghost" aria-label="Borrar" onClick={() => { if (confirm(`¿Borrar «${r.title}»? Tus clientes dejarán de verlo.`)) void remove(r) }}><Icon name="trash" size={14} /></button>
           </div>
           {open === r.id && (
             <div className="row wrap pop" style={{ ['--gap' as string]: '6px' }}>

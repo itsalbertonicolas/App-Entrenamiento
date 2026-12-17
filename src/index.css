@@ -1,4 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+/* Inter incluida en la app (antes venía de Google Fonts: tardaba más en cargar y fallaba sin conexión) */
+@font-face { font-family: 'Inter Variable'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('./assets/fonts/inter-latin-wght-normal.woff2') format('woff2-variations') }
+
 
 :root {
   --ink: #0B0B12; --ink-2: #1A1C24; --ink-3: #24262F;
@@ -8,7 +10,7 @@
   --warn: #F97316; --warn-soft: #FFF1E6; --warn-deep: #7C2D12;
   --ease: cubic-bezier(.2,.8,.2,1);
   --r: 22px;
-  font-family: Inter, system-ui, sans-serif; color: var(--ink); background: var(--bg);
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif; color: var(--ink); background: var(--bg);
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
 }
 * { box-sizing: border-box }
@@ -20,7 +22,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 input, textarea, select { font: inherit; color: inherit }
 a { color: var(--blue) }
 h1, h2, h3 { margin: 0 }
-.display { font-family: Inter, system-ui, sans-serif; font-weight: 700; letter-spacing: -.02em }
+.display { font-family: 'Inter Variable', Inter, system-ui, sans-serif; font-weight: 700; letter-spacing: -.02em }
 .h1 { font-size: 28px } .h2 { font-size: 18px; font-weight: 600 }
 .mute { color: var(--mute) } .small { font-size: 12px } .tiny { font-size: 11px }
 .stack { display: flex; flex-direction: column; gap: var(--gap, 12px) }
@@ -39,6 +41,7 @@ h1, h2, h3 { margin: 0 }
 .btn { height: 46px; padding: 0 18px; border-radius: 14px; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   background: var(--blue); color: #fff; transition: transform .2s var(--ease), background .2s, opacity .2s }
 .btn:active, .press:active { transform: scale(.96) }
+.btn svg { flex-shrink: 0 }
 .btn:disabled { opacity: .5; cursor: default }
 .btn.dark { background: var(--ink) } .btn.ghost { background: var(--line-2); color: var(--ink) } .btn.white { background: #fff; color: var(--ink) }
 .btn.sm { height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13px }
@@ -95,10 +98,11 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .tabbar a.active { color: var(--blue) }
 .badge { position: absolute; top: 8px; right: calc(50% - 22px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--warn); color: #fff; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center }
 
-.overlay { position: fixed; inset: 0; z-index: 30; background: var(--bg); overflow-y: auto }
+.overlay { position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, 100%); z-index: 30; background: var(--bg); overflow-y: auto }
 .overlay-inner { max-width: 520px; margin: 0 auto }
 
-.toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); z-index: 50; background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 14px; font-size: 13px; font-weight: 500; box-shadow: 0 10px 30px rgba(11,11,18,.25); max-width: calc(100vw - 32px) }
+.toast { position: fixed; left: 50%; top: calc(var(--vv-top, 0px) + env(safe-area-inset-top) + 10px); translate: -50% 0; z-index: 400; background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 16px; font-size: 13px; font-weight: 500; line-height: 1.35; box-shadow: 0 10px 30px rgba(11,11,18,.25); width: max-content; max-width: min(calc(100vw - 32px), 440px); text-align: center; pointer-events: none; animation: toastIn .35s var(--ease) both }
+@keyframes toastIn { from { opacity: 0; transform: translateY(-12px) scale(.97) } to { opacity: 1; transform: none } }
 
 /* Panel del entrenador: barra lateral en escritorio, pestañas en móvil */
 .coach { display: flex; position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, 100%) }
@@ -128,6 +132,7 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .app-shell { position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, 100%); display: flex; flex-direction: column; background: var(--bg) }
 .shell-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain }
 .shell-inner { max-width: 520px; margin: 0 auto; width: 100%; padding-bottom: 12px }
+.shell-inner.with-fab { padding-bottom: 84px }
 .app-shell > .tabbar, .coach > .tabbar { position: relative; left: auto; bottom: auto; transform: none; flex-shrink: 0; margin: 0 auto; max-width: none }
 .app-shell > .tabbar > a, .coach > .tabbar > a { max-width: 130px; justify-self: center; width: 100% }
 
@@ -164,6 +169,7 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .week-day.today .wd-tick { background: #fff; color: #16A34A }
 .evo-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(68px, 1fr); width: 100%; overflow-x: auto; scrollbar-width: none }
 .evo-tabs::-webkit-scrollbar { display: none }
+.evo-tabs.more-right { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent) }
 .evo-tabs button { padding: 10px 0; font-size: 12.5px; white-space: nowrap }
 
 /* Celebración de récord */
@@ -358,11 +364,18 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .mag-star-sh { position: absolute; left: 0; top: 0; z-index: -1; background: #0B1120 !important; translate: 4px 4px; padding: 0 !important }
 
 /* Chat a pantalla completa (entrenador) */
-.chat-page { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; flex-direction: column }
+.chat-page { position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, 100%); z-index: 60; background: var(--bg); display: flex; flex-direction: column }
 .chat-head { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 8px) 12px 10px; background: #fff; border-bottom: 1px solid var(--line-2) }
 .chat-back { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: var(--blue); margin-left: -4px }
 .chat-scroll { flex: 1; overflow-y: auto; padding: 14px 14px calc(env(safe-area-inset-bottom) + 10px); max-width: 640px; width: 100%; margin: 0 auto; -webkit-overflow-scrolling: touch }
 .chat-composer { z-index: 70 !important }
+/* Caja de escribir del chat: pegada a las pestañas o, con el teclado abierto, justo encima del teclado */
+.chat-dock { position: fixed; translate: -50% 0; width: 100%; max-width: 560px; background: var(--bg); bottom: calc(var(--dock, 0px) + env(safe-area-inset-bottom)) }
+.chat-dock-edge.chat-composer { bottom: 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)) !important; border-top: 1px solid var(--line-2) }
+.kb-open .chat-composer.chat-dock { bottom: var(--kb, 0px); padding-bottom: 10px !important }
+.kb-open .chat-quick.chat-dock { bottom: calc(var(--kb, 0px) + 62px) }
+/* Con el teclado abierto se esconden las pestañas de abajo y el botón +, para dejar sitio a lo que se escribe */
+.kb-open .app-shell > .tabbar, .kb-open .coach > .tabbar, .kb-open .fab { display: none }
 /* Vídeos pequeños en el chat, con botón para ampliar */
 .chat-thumb { position: relative; display: block; width: 100%; height: 170px; border-radius: 14px; overflow: hidden; background: #0B1120 }
 .chat-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none }
@@ -462,3 +475,12 @@ html:has(.onb), body:has(.onb) { background: #fff }
 /* Respuestas rápidas del chat del entrenador */
 .chat-quick { display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px; background: var(--bg); scrollbar-width: none }
 .chat-quick::-webkit-scrollbar { display: none }
+
+/* Lista agrupada al estilo iPhone (pantalla Más del entrenador) */
+.ios-list { padding: 4px 0 4px 16px }
+.ios-list > a { padding: 12px 16px 12px 0; min-height: 56px; border-bottom: 1px solid var(--line-2); color: var(--ink) }
+.ios-list > a:last-child { border-bottom: 0 }
+.ios-list > a svg:last-child { color: var(--mute-2) }
+
+/* Enlace «‹ Volver» más visible y fácil de tocar */
+.back-link { display: inline-flex; align-items: center; gap: 2px; min-height: 36px; margin: -6px 0 -4px -4px; padding: 0 6px 0 2px; color: var(--blue); font-size: 15px; font-weight: 500; text-decoration: none; align-self: flex-start }

@@ -10,15 +10,24 @@ import { refreshPush } from './lib/push'
 import { useOfflineSync } from './lib/offline'
 import Login from './pages/Login'
 import Invite from './pages/Invite'
-import Onboarding from './pages/Onboarding'
 import AthleteShell from './athlete/AthleteShell'
 import Home from './athlete/Home'
 import Agenda from './athlete/Agenda'
-import Evolution from './athlete/Evolution'
 import Messages from './athlete/Messages'
-import Profile from './athlete/Profile'
-import WorkoutSession from './athlete/WorkoutSession'
-import LogView from './athlete/LogView'
+
+// Pantallas pesadas del cliente: se cargan aparte y se descargan en segundo plano nada más abrir la app,
+// para que el primer arranque sea rápido y al tocarlas aparezcan al instante.
+const loadSession = () => import('./athlete/WorkoutSession')
+const loadLog = () => import('./athlete/LogView')
+const loadEvolution = () => import('./athlete/Evolution')
+const loadProfile = () => import('./athlete/Profile')
+const WorkoutSession = lazy(loadSession)
+const LogView = lazy(loadLog)
+const Evolution = lazy(loadEvolution)
+const Profile = lazy(loadProfile)
+const Onboarding = lazy(() => import('./pages/Onboarding'))
+const idle = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 1500))
+idle(() => { void loadSession(); void loadLog(); void loadEvolution(); void loadProfile() })
 
 // El panel del entrenador se carga aparte para que la app del cliente sea ligera.
 const CoachShell = lazy(() => import('./coach/CoachShell'))

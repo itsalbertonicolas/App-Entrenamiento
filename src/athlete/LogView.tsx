@@ -108,7 +108,7 @@ export default function LogView() {
   return (
     <div className="overlay sheet">
       <div className="overlay-inner page stack" style={{ ['--gap' as string]: '14px' }}>
-        <button className="mute" style={{ alignSelf: 'flex-start' }} onClick={() => nav(-1)}>Cerrar</button>
+        <button className="back-link press" onClick={() => nav(-1)}>Cerrar</button>
         <DoneHero name={log.workouts?.name ?? 'Entrenamiento'} date={longDate(log.performed_at)} rating={log.rating} sets={sets} seed={logId ?? ''} />
         <Progress byEx={byEx} prev={prev} />
         {byEx.size > 0 && (
@@ -118,7 +118,7 @@ export default function LogView() {
               {!edit && <span className="tiny mute">Pulsa «Revisar técnica» en un ejercicio para enviar vídeos a tu entrenador.</span>}
             </span>
             {edit ? <button className="btn sm ghost" onClick={() => setEdit(null)} disabled={savingEdit}>Cancelar</button>
-              : <button className="btn sm ghost" onClick={startEdit}><Icon name="edit" size={15} /> Editar datos</button>}
+              : <button className="btn sm ghost" style={{ flexShrink: 0, whiteSpace: 'nowrap' }} onClick={startEdit}><Icon name="edit" size={15} /> Editar datos</button>}
           </div>
         )}
         {[...byEx.entries()].map(([exId, list]) => {
@@ -286,7 +286,7 @@ function VideoItem({ v, onDelete }: { v: TechVideo; onDelete: (v: TechVideo) => 
     <div className="stack" style={{ ['--gap' as string]: '6px' }}>
       <div className="row between">
         <span className="tiny mute">Vídeo de técnica · se borra el {shortDate(v.expires_at)}</span>
-        <button aria-label="Eliminar vídeo" className="mute" onClick={() => onDelete(v)} style={{ padding: 4 }}><Icon name="trash" size={16} /></button>
+        <button aria-label="Eliminar vídeo" className="mute" onClick={() => { if (confirm('¿Borrar este vídeo?')) onDelete(v) }} style={{ padding: 4 }}><Icon name="trash" size={16} /></button>
       </div>
       <VideoBox path={v.path} />
     </div>
