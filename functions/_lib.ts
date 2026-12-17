@@ -75,9 +75,13 @@ async function hmac(secret: string, msg: string) {
   return b64url(await crypto.subtle.sign('HMAC', key, enc.encode(msg)))
 }
 
-/** Enlace temporal (1 hora) para ver un archivo sin cabeceras, p. ej. en <img src>. */
+/**
+ * Enlace temporal (entre 1 y 2 horas) para ver un archivo sin cabeceras, p. ej. en <img src>.
+ * La caducidad se redondea a la hora en punto: así el enlace es el mismo durante una hora y el navegador
+ * puede reutilizar lo que ya tiene descargado en vez de bajarlo otra vez.
+ */
 export async function signPath(env: Env, path: string, seconds = 3600) {
-  const exp = Math.floor(Date.now() / 1000) + seconds
+  const exp = Math.ceil((Math.floor(Date.now() / 1000) + seconds) / 3600) * 3600
   const sig = await hmac(env.MEDIA_SECRET, `${path}\n${exp}`)
   return `/api/media/${path.split('/').map(encodeURIComponent).join('/')}?exp=${exp}&sig=${sig}`
 }

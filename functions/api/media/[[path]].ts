@@ -16,7 +16,9 @@ export const onRequestGet = async ({ request, env, params }: Ctx) => {
   obj.writeHttpMetadata(headers)
   headers.set('etag', obj.httpEtag)
   headers.set('accept-ranges', 'bytes')
-  headers.set('cache-control', 'private, max-age=3600')
+  // Un archivo nunca se sobrescribe (cada subida tiene un nombre nuevo): se puede guardar hasta que caduque el enlace
+  const left = Math.max(60, Number(u.searchParams.get('exp')) - Math.floor(Date.now() / 1000))
+  headers.set('cache-control', `private, max-age=${left}, immutable`)
   if (!('body' in obj) || !obj.body) return new Response(null, { status: 304, headers })
   if (obj.range && request.headers.has('range')) {
     const r = obj.range as { offset?: number; length?: number; suffix?: number }

@@ -5,8 +5,59 @@
  */
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
-export async function shrinkVideo(file: File, onProgress?: (pct: number) => void): Promise<Blob> {
-  if (!file.type.startsWith('video/') || file.size < 8 * 1024 * 1024) return file
+type ShrinkOpts = { always?: boolean; maxSide?: number; bitrate?: number }
+
+/**
+ * Prepara un vídeo para subirlo: MP4 (H.264 + AAC u Opus) de como mucho 720p, con el índice al principio para que
+ * empiece a reproducirse sin descargarlo entero.
+ * Primero lo intenta con el codificador del propio móvil (WebCodecs), que va mucho más rápido que reproducir el vídeo;
+ * si el navegador no puede, usa el método antiguo (tarda lo que dura el vídeo) y, si tampoco, sube el original.
+ * `always`: se convierte aunque ya sea pequeño (vídeos de la biblioteca, que se verán muchas veces).
+ */
+export async function shrinkVideo(file: File, onProgress?: (pct: number) => void, opts: ShrinkOpts = {}): Promise<Blob> {
+  if (!file.type.startsWith('video/') && !/\.(mov|mp4|m4v|webm)$/i.test(file.name)) return file
+  if (!opts.always && file.size < 8 * 1024 * 1024) return file
+  const fast = await fastConvert(file, onProgress, opts).catch(() => null)
+  if (fast) return fast.size < file.size || opts.always ? fast : file
+  return slowShrink(file, onProgress, opts)
+}
+
+async function fastConvert(file: File, onProgress: ((pct: number) => void) | undefined, { maxSide = 1280, bitrate = 1_500_000 }: ShrinkOpts): Promise<Blob | null> {
+  if (typeof VideoEncoder === 'undefined' || typeof VideoDecoder === 'undefined') return null
+  const mb = await import('mediabunny')
+  if (!(await mb.canEncodeVideo('avc', { bitrate }))) return null
+  const input = new mb.Input({ source: new mb.BlobSource(file), formats: mb.ALL_FORMATS })
+  try {
+    const duration = await input.computeDuration()
+    if (!duration || duration > 600) return null
+    const target = new mb.BufferTarget()
+    const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target })
+    const conversion = await mb.Conversion.init({
+      input, output, tracks: 'primary', showWarnings: false,
+      video: async (track) => {
+        const w = track.displayWidth, h = track.displayHeight
+        const k = Math.min(1, maxSide / Math.max(w, h))
+        const fps = (await track.computePacketStats(60).catch(() => null))?.averagePacketRate ?? 30
+        return {
+          codec: 'avc', bitrate, forceTranscode: true, keyFrameInterval: 2,
+          ...(k < 1 ? (w >= h ? { width: Math.round((w * k) / 2) * 2 } : { height: Math.round((h * k) / 2) * 2 }) : {}),
+          ...(fps > 32 ? { frameRate: 30 } : {}),
+        }
+      },
+      // AAC es lo más compatible; si el navegador no lo sabe codificar, Opus (también se oye en iPhone)
+      audio: { codec: (await mb.canEncodeAudio('aac')) ? 'aac' : 'opus', bitrate: 96_000 },
+    })
+    // Si no puede con el vídeo o con el sonido (en vez de perder el sonido) se usa el otro método
+    if (!conversion.isValid || conversion.discardedTracks.some((d) => d.reason !== 'max_track_count_reached' && d.reason !== 'max_track_count_of_type_reached')) return null
+    conversion.onProgress = (p) => onProgress?.(Math.min(99, Math.round(p * 100)))
+    await conversion.execute()
+    if (!target.buffer) return null
+    onProgress?.(100)
+    return new Blob([target.buffer], { type: 'video/mp4' })
+  } finally { input.dispose() }
+}
+
+async function slowShrink(file: File, onProgress: ((pct: number) => void) | undefined, { maxSide = 1280, bitrate = 1_500_000 }: ShrinkOpts): Promise<Blob> {
   if (typeof MediaRecorder === 'undefined' || !('captureStream' in HTMLCanvasElement.prototype)) return file
   const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m))
   if (!mime) return file
@@ -21,7 +72,7 @@ export async function shrinkVideo(file: File, onProgress?: (pct: number) => void
     video.load() // iPhone no carga nada si no se le pide
     await Promise.race([meta, wait(15000).then(() => { throw new Error('tiempo') })])
     if (!video.duration || !isFinite(video.duration) || video.duration > 300) return file
-    const k = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight))
+    const k = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight))
     const canvas = document.createElement('canvas')
     canvas.width = Math.round((video.videoWidth * k) / 2) * 2; canvas.height = Math.round((video.videoHeight * k) / 2) * 2
     const g = canvas.getContext('2d')!
@@ -36,7 +87,7 @@ export async function shrinkVideo(file: File, onProgress?: (pct: number) => void
         dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t))
       } else { ctx.close().catch(() => {}); ctx = null } // con el audio parado, el vídeo tampoco avanzaría
     } catch { /* sin audio */ }
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1_500_000, audioBitsPerSecond: 96_000 })
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate, audioBitsPerSecond: 96_000 })
     const chunks: Blob[] = []
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
     const done = new Promise<void>((res) => { rec.onstop = () => res() })

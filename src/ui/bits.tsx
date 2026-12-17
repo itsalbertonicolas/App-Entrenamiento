@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { initials } from '../lib/format'
 import { signedUrl } from '../lib/supabase'
 
@@ -9,6 +9,20 @@ export function Avatar({ name, path, size = 42 }: { name: string; path?: string 
       {src ? <img src={src} alt="" /> : initials(name)}
     </span>
   )
+}
+
+/** true cuando el elemento está a punto de verse en pantalla (para no cargar imágenes que nadie mira). */
+export function useSeen<T extends Element>() {
+  const ref = useRef<T>(null)
+  const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    const el = ref.current
+    if (seen || !el) return
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect() } }, { rootMargin: '300px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [seen])
+  return [ref, seen] as const
 }
 
 export function useSigned(path?: string | null) {
