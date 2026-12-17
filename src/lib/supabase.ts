@@ -42,15 +42,45 @@ export async function authHeaders(): Promise<Record<string, string>> {
 const mediaUrl = (path: string) => '/api/media/' + path.split('/').map(encodeURIComponent).join('/')
 const signed = new Map<string, { url: string; until: number }>()
 
-/** Enlace temporal para ver un archivo privado (válido 1 hora; se reutiliza 50 minutos). */
-export async function signedUrl(path: string) {
+/**
+ * Enlace temporal para ver un archivo privado. El servidor da el mismo enlace durante toda una hora, así que el
+ * navegador reutiliza lo que ya descargó (imágenes y vídeos de la biblioteca no se vuelven a bajar).
+ * Las peticiones que llegan a la vez (p. ej. todas las miniaturas de una lista) se firman en una sola llamada.
+ */
+export function signedUrl(path: string): Promise<string> {
   const hit = signed.get(path)
-  if (hit && hit.until > Date.now()) return hit.url
-  const r = await fetch('/api/sign', { method: 'POST', headers: { ...(await authHeaders()), 'content-type': 'application/json' }, body: JSON.stringify({ path }) })
-  if (!r.ok) return ''
-  const { url } = (await r.json()) as { url: string }
-  signed.set(path, { url, until: Date.now() + 50 * 60 * 1000 })
-  return url
+  if (hit && hit.until > Date.now()) return Promise.resolve(hit.url)
+  const waiting = pending.get(path)
+  if (waiting) return waiting.promise
+  let resolve!: (u: string) => void
+  const promise = new Promise<string>((r) => { resolve = r })
+  pending.set(path, { promise, resolve })
+  if (!flushTimer) flushTimer = setTimeout(flushSign, 15)
+  return promise
+}
+const pending = new Map<string, { promise: Promise<string>; resolve: (u: string) => void }>()
+let flushTimer: ReturnType<typeof setTimeout> | null = null
+const untilOf = (url: string) => {
+  const exp = Number(new URL(url, location.origin).searchParams.get('exp'))
+  return exp ? exp * 1000 - 5 * 60 * 1000 : Date.now() + 50 * 60 * 1000
+}
+async function flushSign() {
+  flushTimer = null
+  const batch = [...pending.entries()].slice(0, 100)
+  batch.forEach(([p]) => pending.delete(p))
+  if (pending.size) flushTimer = setTimeout(flushSign, 0)
+  const paths = batch.map(([p]) => p)
+  let urls: Record<string, string> = {}
+  try {
+    const headers = { ...(await authHeaders()), 'content-type': 'application/json' }
+    const r = await fetch('/api/sign', { method: 'POST', headers, body: JSON.stringify({ paths }) })
+    if (r.ok) urls = ((await r.json()) as { urls?: Record<string, string> }).urls ?? {}
+  } catch { /* sin conexión: se devuelve vacío */ }
+  for (const [path, { resolve }] of batch) {
+    const url = urls[path] ?? ''
+    if (url) signed.set(path, { url, until: untilOf(url) })
+    resolve(url)
+  }
 }
 
 /** Borra un archivo guardado. */

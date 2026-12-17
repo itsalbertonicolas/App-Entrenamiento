@@ -6,7 +6,7 @@ import { useSession } from '../lib/session'
 import { youtubeId } from '../lib/format'
 import { useList } from './data'
 import { Icon } from '../ui/Icon'
-import { Loading, useSigned } from '../ui/bits'
+import { Loading, useSeen, useSigned } from '../ui/bits'
 import { useToast } from '../ui/Toast'
 
 const EMPTY = { name: '', video_url: '', muscle_group: '', equipment: '', instructions: '', pr_reps: false }
@@ -29,7 +29,8 @@ export default function Exercises() {
     if (file.size > 300 * 1024 * 1024) return toast('El vídeo pesa demasiado (máximo 300 MB)')
     try {
       setBusy('Preparando el vídeo… 0%')
-      const body = await shrinkVideo(file, (p) => setBusy(`Preparando el vídeo… ${p}%`))
+      // Siempre se convierte a MP4 ligero (720p) con inicio rápido: estos vídeos los verán todos los clientes muchas veces
+      const body = await shrinkVideo(file, (p) => setBusy(`Preparando el vídeo… ${p}%`), { always: true, bitrate: 1_400_000 })
       const poster = await videoPoster(body)
       const base = `${profile!.id}/recursos/ejercicio-${Date.now()}`
       const ext = body === file ? (file.name.split('.').pop() || 'mp4').replace(/[^\w]/g, '').toLowerCase() : body.type.includes('mp4') ? 'mp4' : 'webm'
@@ -61,6 +62,10 @@ export default function Exercises() {
   async function remove(id: string) {
     const { error } = await supabase.from('exercises').delete().eq('id', id)
     if (error) return toast('No se puede borrar: se usa en algún entrenamiento o registro')
+    // Libera el espacio del vídeo y su imagen
+    const ex = rows?.find((r) => r.id === id)
+    if (ex?.video_path) removeMedia(ex.video_path).catch(() => {})
+    if (ex?.poster_path) removeMedia(ex.poster_path).catch(() => {})
     reload()
   }
 
@@ -139,6 +144,7 @@ export default function Exercises() {
 }
 
 function Poster({ path }: { path: string }) {
-  const src = useSigned(path)
-  return <span style={{ width: 80, height: 54, borderRadius: 12, flexShrink: 0, background: src ? `#111 url(${src}) center/cover` : 'var(--line-2)' }} />
+  const [ref, seen] = useSeen<HTMLSpanElement>()
+  const src = useSigned(seen ? path : null)
+  return <span ref={ref} style={{ width: 80, height: 54, borderRadius: 12, flexShrink: 0, background: src ? `#111 url(${src}) center/cover` : 'var(--line-2)' }} />
 }
