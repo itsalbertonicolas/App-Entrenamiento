@@ -7,14 +7,14 @@ import { supabase } from '../lib/supabase'
 import { useUnread } from '../lib/notify'
 import { useInbox } from './inbox'
 
-/** Entrenos de los últimos 14 días sin corregir. Se recalcula al cambiar de pantalla y al volver a la app. */
+/** Entrenos de los últimos 14 días con vídeos de técnica sin corregir. Se recalcula al cambiar de pantalla y al volver a la app. */
 function usePendingCorrections() {
   const [n, setN] = useState(0)
   const { pathname } = useLocation()
   useEffect(() => {
     let live = true
-    const load = () => supabase.from('workout_logs').select('id, corrections(id)').gte('performed_at', new Date(Date.now() - 14 * 864e5).toISOString())
-      .then(({ data }) => { if (live) setN((data ?? []).filter((l) => !(l.corrections as unknown[]).length).length) })
+    const load = () => supabase.from('workout_logs').select('id, corrections(id), technique_videos(exercise_id)').gte('performed_at', new Date(Date.now() - 14 * 864e5).toISOString())
+      .then(({ data }) => { if (live) setN((data ?? []).filter((l) => !(l.corrections as unknown[]).length && (l.technique_videos as { exercise_id: string | null }[]).some((v) => v.exercise_id)).length) })
     void load()
     const onVis = () => { if (document.visibilityState === 'visible') void load() }
     document.addEventListener('visibilitychange', onVis)

@@ -9,7 +9,7 @@ import { Icon } from '../ui/Icon'
 import CorrectionStudio from './CorrectionStudio'
 import { VideoBox, type TechVideo } from '../athlete/LogView'
 
-type Log = { id: string; performed_at: string; athlete_id: string; profiles: { full_name: string }; workouts: { name: string } | null; corrections: { id: string }[]; technique_videos?: { id: string }[] }
+type Log = { id: string; performed_at: string; athlete_id: string; profiles: { full_name: string }; workouts: { name: string } | null; corrections: { id: string }[]; technique_videos?: { exercise_id: string | null }[] }
 type SetLog = { id: string; exercise_id: string; set_number: number; weight: number | null; reps: number | null; rir: number | null; notes: string | null; exercises: { name: string; video_url: string | null } }
 type Corr = { id: string; exercise_id: string; body: string; seen_at: string | null; video_path: string | null }
 
@@ -28,14 +28,14 @@ export default function Corrections() {
   const [studio, setStudio] = useState<{ v: TechVideo; src: string } | null>(null)
 
   const loadLogs = useCallback(async () => {
-    const { data } = await supabase.from('workout_logs').select('id, performed_at, athlete_id, profiles(full_name), workouts(name), corrections(id), technique_videos(id)').order('performed_at', { ascending: false }).limit(60)
+    const { data } = await supabase.from('workout_logs').select('id, performed_at, athlete_id, profiles(full_name), workouts(name), corrections(id), technique_videos(exercise_id)').order('performed_at', { ascending: false }).limit(60)
     setLogs((data ?? []) as never)
   }, [])
   useEffect(() => { loadLogs() }, [loadLogs])
 
   const loadLog = useCallback(async () => {
     if (!sel) return
-    setSets(await must(supabase.from('set_logs').select('*, exercises(name, video_url)').eq('log_id', sel).order('set_number')) as SetLog[])
+    setSets(await must(supabase.from('set_logs').select('*, exercises!set_logs_exercise_id_fkey(name, video_url)').eq('log_id', sel).order('set_number')) as SetLog[])
     setCorr(await must(supabase.from('corrections').select('*').eq('log_id', sel)) as Corr[])
     setVideos(await must(supabase.from('technique_videos').select('*').eq('log_id', sel).gt('expires_at', new Date().toISOString()).order('created_at')) as TechVideo[])
   }, [sel])
@@ -62,7 +62,8 @@ export default function Corrections() {
   }
 
   if (!logs) return <Loading />
-  const visible = logs.filter((l) => !onlyPending || !l.corrections.length || l.id === sel)
+  // Pendientes: entrenos con vídeos de técnica (de un ejercicio) que aún no tienen corrección
+  const visible = logs.filter((l) => !onlyPending || (!l.corrections.length && !!l.technique_videos?.some((v) => v.exercise_id)) || l.id === sel)
   const cur = logs.find((l) => l.id === sel)
   const byEx = new Map<string, SetLog[]>()
   sets.forEach((s) => byEx.set(s.exercise_id, [...(byEx.get(s.exercise_id) ?? []), s]))
@@ -75,11 +76,11 @@ export default function Corrections() {
       </div>
       <div className="row wrap" style={{ alignItems: 'flex-start', ['--gap' as string]: '18px' }}>
         <div className={`stack ${sel ? 'hide-mobile' : ''}`} style={{ flex: '1 1 260px', ['--gap' as string]: '8px' }}>
-          {visible.length === 0 && <div className="card empty">Todo corregido. ¡Bien!</div>}
+          {visible.length === 0 && <div className="card empty">{onlyPending ? 'No hay vídeos de técnica pendientes. ¡Bien!' : 'Aún no hay entrenos.'}</div>}
           {visible.map((l) => (
             <button key={l.id} className="stack press" onClick={() => setParams({ log: l.id })}
               style={{ textAlign: 'left', borderRadius: 16, padding: 14, ['--gap' as string]: '4px', background: l.id === sel ? 'var(--blue)' : '#fff', color: l.id === sel ? '#fff' : 'var(--ink)' }}>
-              <span className="row between"><strong style={{ fontSize: 14 }}>{l.profiles.full_name}</strong><span className="tiny" style={{ fontWeight: 700 }}>{l.corrections.length ? 'Corregido' : 'Pendiente'}</span></span>
+              <span className="row between"><strong style={{ fontSize: 14 }}>{l.profiles.full_name}</strong><span className="tiny" style={{ fontWeight: 700 }}>{l.corrections.length ? 'Corregido' : l.technique_videos?.some((v) => v.exercise_id) ? 'Pendiente' : ''}</span></span>
               <span className="small" style={{ opacity: .75 }}>{l.workouts?.name ?? 'Entrenamiento'} · {shortDate(l.performed_at)}{l.technique_videos?.length ? ` · 🎥 ${l.technique_videos.length} vídeo${l.technique_videos.length > 1 ? 's' : ''}` : ''}</span>
             </button>
           ))}
@@ -124,7 +125,8 @@ export default function Corrections() {
             })}
             {videos.some((v) => !v.exercise_id || !byEx.has(v.exercise_id)) && (
               <section className="card stack enter">
-                <strong>Otros vídeos del entreno</strong>
+                <strong>Vídeos sin ejercicio asignado</strong>
+                <span className="small mute">Se subieron antes de que cada vídeo tuviera que ir con su ejercicio.</span>
                 {videos.filter((v) => !v.exercise_id || !byEx.has(v.exercise_id)).map(videoCard)}
               </section>
             )}

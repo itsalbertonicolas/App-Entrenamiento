@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { must, supabase, upload, removeMedia } from '../lib/supabase'
 import { longDate, num, shortDate } from '../lib/format'
@@ -19,8 +19,10 @@ export default function LogView() {
   const nav = useNavigate()
   const [log, setLog] = useState<{ performed_at: string; athlete_id: string; rating: number | null; workouts: { name: string } | null } | null>(null)
   const [videos, setVideos] = useState<TechVideo[]>([])
-  const [vEx, setVEx] = useState<string>('')
-  const [busy, setBusy] = useState<string | null>(null)
+  // Vídeos de técnica que se están subiendo: uno detrás de otro, cada uno ligado a su ejercicio
+  const [jobs, setJobs] = useState<Job[]>([])
+  const queue = useRef<{ job: Job; file: File }[]>([])
+  const running = useRef(false)
   const toast = useToast()
   const loadVideos = async () => setVideos(await must(supabase.from('technique_videos').select('*').eq('log_id', logId!).gt('expires_at', new Date().toISOString()).order('created_at')) as TechVideo[])
   const [sets, setSets] = useState<SetLog[]>([])
@@ -45,7 +47,7 @@ export default function LogView() {
     (async () => {
       setLog(await must(supabase.from('workout_logs').select('performed_at, athlete_id, rating, workouts(name)').eq('id', logId!).single()) as never)
       const lg = await must(supabase.from('workout_logs').select('performed_at, athlete_id, rating, workouts(name)').eq('id', logId!).single()) as { performed_at: string; athlete_id: string }
-      const ss = await must(supabase.from('set_logs').select('*, exercises(name)').eq('log_id', logId!).order('set_number')) as SetLog[]
+      const ss = await must(supabase.from('set_logs').select('*, exercises!set_logs_exercise_id_fkey(name)').eq('log_id', logId!).order('set_number')) as SetLog[]
       setSets(ss)
       exerciseHistory(lg.athlete_id, [...new Set(ss.map((x) => x.exercise_id))]).then((h) => {
         const m = new Map<string, Session>()
@@ -60,18 +62,38 @@ export default function LogView() {
     })()
   }, [logId]) // eslint-disable-line
 
-  async function addVideo(file?: File) {
-    if (!file || !log) return
+  const setJob = (id: string, patch: Partial<Job>) => setJobs((all) => all.map((j) => (j.id === id ? { ...j, ...patch } : j)))
+  function addVideos(exId: string, files: FileList | null) {
+    if (!files?.length || !log) return
+    const list = [...files].filter((f) => f.type.startsWith('video/') || /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name))
+    if (!list.length) return toast('Elige un vídeo')
+    const added = list.map((file, i) => ({ job: { id: `${Date.now()}-${i}`, exId, label: 'En cola…' } as Job, file }))
+    queue.current.push(...added)
+    setJobs((all) => [...all, ...added.map((a) => a.job)])
+    void runQueue()
+  }
+  async function runQueue() {
+    if (running.current || !log) return
+    running.current = true
     try {
-      setBusy('Preparando el vídeo… 0%')
-      const body = await shrinkVideo(file, (p) => setBusy(`Preparando el vídeo… ${p}%`))
-      setBusy('Subiendo… 0%')
-      const ext = body === file ? (file.name.split('.').pop() || 'mp4').replace(/[^\w]/g, '') : body.type.includes('mp4') ? 'mp4' : 'webm'
-      const path = `tecnica/${log.athlete_id}/${logId}/${Date.now()}.${ext}`
-      await upload(path, body, (p) => setBusy(`Subiendo… ${p}%`))
-      await must(supabase.from('technique_videos').insert({ log_id: logId, athlete_id: log.athlete_id, exercise_id: vEx || null, path }))
-      toast('Vídeo añadido. Tu entrenador podrá verlo.'); await loadVideos()
-    } catch (e) { toast((e as Error).message) } finally { setBusy(null) }
+      for (let next = queue.current.shift(); next; next = queue.current.shift()) {
+        const { job, file } = next
+        try {
+          setJob(job.id, { label: 'Preparando el vídeo…' })
+          const body = await shrinkVideo(file, (p) => setJob(job.id, { label: `Preparando el vídeo… ${p}%` }))
+          setJob(job.id, { label: 'Subiendo…' })
+          const ext = body === file ? ((file.name.split('.').pop() || 'mp4').replace(/[^\w]/g, '') || 'mp4') : body.type.includes('mp4') ? 'mp4' : 'webm'
+          const path = `tecnica/${log.athlete_id}/${logId}/${Date.now()}.${ext}`
+          await upload(path, body, (p) => setJob(job.id, { label: `Subiendo… ${p}%` }))
+          const row = await must(supabase.from('technique_videos').insert({ log_id: logId, athlete_id: log.athlete_id, exercise_id: job.exId, path }).select('*').single()) as TechVideo
+          setVideos((v) => [...v, row])
+          setJobs((all) => all.filter((j) => j.id !== job.id))
+          toast('Vídeo enviado. Tu entrenador podrá verlo.')
+        } catch (e) {
+          setJob(job.id, { label: (e as Error).message || 'No se pudo subir el vídeo', failed: true })
+        }
+      }
+    } finally { running.current = false }
   }
   async function delVideo(v: TechVideo) {
     await must(supabase.from('technique_videos').delete().eq('id', v.id))
@@ -90,7 +112,10 @@ export default function LogView() {
         <Progress byEx={byEx} prev={prev} />
         {byEx.size > 0 && (
           <div className="row between" style={{ marginTop: 6 }}>
-            <span className="h2" style={{ fontSize: 16 }}>Resumen del entreno</span>
+            <span className="stack" style={{ ['--gap' as string]: '2px' }}>
+              <span className="h2" style={{ fontSize: 16 }}>Resumen del entreno</span>
+              {!edit && <span className="tiny mute">Pulsa «Revisar técnica» en un ejercicio para enviar vídeos a tu entrenador.</span>}
+            </span>
             {edit ? <button className="btn sm ghost" onClick={() => setEdit(null)} disabled={savingEdit}>Cancelar</button>
               : <button className="btn sm ghost" onClick={startEdit}><Icon name="edit" size={15} /> Editar datos</button>}
           </div>
@@ -131,38 +156,30 @@ export default function LogView() {
               </div>
               )}
               {list[0]!.notes && <span className="small mute">Tu nota: “{list[0]!.notes}”</span>}
+              {!edit && <TechniqueBlock videos={videos.filter((v) => v.exercise_id === exId)} jobs={jobs.filter((j) => j.exId === exId)}
+                onAdd={(f) => addVideos(exId, f)} onDelete={delVideo} onDismiss={(id) => setJobs((all) => all.filter((j) => j.id !== id))} />}
             </section>
           )
         })}
 
         {edit && <button className="btn block pop" style={{ height: 54, fontSize: 16, position: 'sticky', bottom: 'calc(12px + env(safe-area-inset-bottom))', zIndex: 3, boxShadow: '0 10px 24px -10px rgba(37,99,235,.6)' }} onClick={saveEdit} disabled={savingEdit}>{savingEdit ? 'Guardando…' : 'Guardar cambios'}</button>}
 
-        <section className="card stack enter" style={{ ['--gap' as string]: '12px' }}>
-          <span className="h2" style={{ fontSize: 16 }}>Añadir vídeos</span>
-          <span className="small mute">Sube vídeos de tu técnica para que tu entrenador los corrija. Se borran solos a los 14 días.</span>
-          {byEx.size > 0 && (
-            <div className="row wrap" style={{ ['--gap' as string]: '6px' }}>
-              {[...byEx.entries()].map(([exId, list]) => <button key={exId} className="chip" aria-pressed={vEx === exId} onClick={() => setVEx(vEx === exId ? '' : exId)}>{list[0]!.exercises.name}</button>)}
-            </div>
-          )}
-          <label className={'btn block' + (busy ? ' disabled' : '')} style={{ cursor: busy ? 'default' : 'pointer', opacity: busy ? .6 : 1 }}>
-            <Icon name="camera" size={18} /> {busy ?? (vEx ? 'Añadir vídeo de este ejercicio' : 'Añadir vídeo')}
-            <input type="file" accept="video/*" className="visually-hidden" disabled={!!busy} onChange={(e) => { addVideo(e.target.files?.[0]); e.target.value = '' }} />
-          </label>
-          {busy?.startsWith('Preparando') && <span className="tiny mute">No cierres la app mientras se prepara el vídeo.</span>}
-          {videos.map((v) => (
-            <div key={v.id} className="stack" style={{ ['--gap' as string]: '6px' }}>
-              <div className="row between">
-                <span className="small" style={{ fontWeight: 600 }}>{sets.find((s) => s.exercise_id === v.exercise_id)?.exercises.name ?? 'Vídeo'}</span>
-                <span className="row" style={{ ['--gap' as string]: '6px' }}>
-                  <span className="tiny mute">Se borra el {shortDate(v.expires_at)}</span>
-                  <button aria-label="Eliminar vídeo" className="mute" onClick={() => delVideo(v)} style={{ padding: 4 }}><Icon name="trash" size={16} /></button>
-                </span>
-              </div>
-              <VideoBox path={v.path} />
-            </div>
-          ))}
-        </section>
+        {byEx.size === 0 && (
+          <section className="card stack enter small mute" style={{ ['--gap' as string]: '6px' }}>
+            <strong style={{ color: 'var(--ink)' }}>Vídeos de técnica</strong>
+            <span>En este entreno no registraste ninguna serie, así que no hay ejercicios a los que asociar un vídeo. Los vídeos se envían desde cada ejercicio con «Revisar técnica».</span>
+          </section>
+        )}
+        {(() => {
+          const loose = videos.filter((v) => !v.exercise_id || !byEx.has(v.exercise_id))
+          return loose.length > 0 && (
+            <section className="card stack enter" style={{ ['--gap' as string]: '10px' }}>
+              <strong>Vídeos sin ejercicio</strong>
+              <span className="small mute">Estos vídeos no están asociados a ningún ejercicio. Puedes borrarlos y volver a enviarlos desde el ejercicio que toque.</span>
+              {loose.map((v) => <VideoItem key={v.id} v={v} onDelete={delVideo} />)}
+            </section>
+          )
+        })()}
       </div>
     </div>
   )
@@ -238,6 +255,40 @@ function Progress({ byEx, prev }: { byEx: Map<string, SetLog[]>; prev: Map<strin
         </div>
       ))}
     </section>
+  )
+}
+
+type Job = { id: string; exId: string; label: string; failed?: boolean }
+
+/** Debajo de cada ejercicio: sus vídeos de técnica y el botón para enviar más (se pueden elegir varios a la vez). */
+function TechniqueBlock({ videos, jobs, onAdd, onDelete, onDismiss }: { videos: TechVideo[]; jobs: Job[]; onAdd: (f: FileList | null) => void; onDelete: (v: TechVideo) => void; onDismiss: (id: string) => void }) {
+  return (
+    <div className="stack" style={{ ['--gap' as string]: '8px', borderTop: '1px solid var(--line-2)', paddingTop: 10 }}>
+      {videos.map((v) => <VideoItem key={v.id} v={v} onDelete={onDelete} />)}
+      {jobs.map((j) => (
+        <div key={j.id} className="row between small" style={{ ['--gap' as string]: '8px', background: j.failed ? '#FEF2F2' : 'var(--bg)', color: j.failed ? '#B91C1C' : undefined, borderRadius: 12, padding: '8px 10px' }}>
+          <span>{j.failed ? `No se pudo enviar: ${j.label}` : j.label}</span>
+          {j.failed && <button className="tiny" style={{ fontWeight: 700 }} onClick={() => onDismiss(j.id)}>Cerrar</button>}
+        </div>
+      ))}
+      {jobs.some((j) => !j.failed && j.label.startsWith('Preparando')) && <span className="tiny mute">No cierres la app mientras se envía el vídeo.</span>}
+      <label className="btn sm ghost" style={{ cursor: 'pointer', alignSelf: 'flex-start' }}>
+        <Icon name="camera" size={16} /> Revisar técnica
+        <input type="file" accept="video/*" multiple className="visually-hidden" onChange={(e) => { onAdd(e.target.files); e.target.value = '' }} />
+      </label>
+    </div>
+  )
+}
+
+function VideoItem({ v, onDelete }: { v: TechVideo; onDelete: (v: TechVideo) => void }) {
+  return (
+    <div className="stack" style={{ ['--gap' as string]: '6px' }}>
+      <div className="row between">
+        <span className="tiny mute">Vídeo de técnica · se borra el {shortDate(v.expires_at)}</span>
+        <button aria-label="Eliminar vídeo" className="mute" onClick={() => onDelete(v)} style={{ padding: 4 }}><Icon name="trash" size={16} /></button>
+      </div>
+      <VideoBox path={v.path} />
+    </div>
   )
 }
 

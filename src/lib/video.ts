@@ -1,7 +1,7 @@
 /**
  * Reduce un vídeo antes de enviarlo por el chat (máx. 720p, ~1,5 Mbps).
  * Se reproduce en segundo plano y se vuelve a grabar, así que tarda lo mismo que dura el vídeo.
- * Si el navegador no puede, o el resultado no es más pequeño, se envía el original.
+ * Si el navegador no puede, se atasca o el resultado no es más pequeño, se envía el original.
  */
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
@@ -28,10 +28,13 @@ export async function shrinkVideo(file: File, onProgress?: (pct: number) => void
     const stream = (canvas as HTMLCanvasElement & { captureStream(fps?: number): MediaStream }).captureStream(30)
     try {
       ctx = new AudioContext()
-      await ctx.resume().catch(() => {})
-      const dest = ctx.createMediaStreamDestination()
-      ctx.createMediaElementSource(video).connect(dest) // el audio va a la grabación, no a los altavoces
-      dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t))
+      // En iPhone, resume() sin un toque reciente se queda esperando para siempre: se espera como mucho 1,5 s
+      await Promise.race([ctx.resume().catch(() => {}), wait(1500)])
+      if (ctx.state === 'running') {
+        const dest = ctx.createMediaStreamDestination()
+        ctx.createMediaElementSource(video).connect(dest) // el audio va a la grabación, no a los altavoces
+        dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t))
+      } else { ctx.close().catch(() => {}); ctx = null } // con el audio parado, el vídeo tampoco avanzaría
     } catch { /* sin audio */ }
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1_500_000, audioBitsPerSecond: 96_000 })
     const chunks: Blob[] = []
@@ -39,16 +42,26 @@ export async function shrinkVideo(file: File, onProgress?: (pct: number) => void
     const done = new Promise<void>((res) => { rec.onstop = () => res() })
     let raf = 0
     const draw = () => { g.drawImage(video, 0, 0, canvas.width, canvas.height); onProgress?.(Math.min(99, Math.round((video.currentTime / video.duration) * 100))); raf = requestAnimationFrame(draw) }
+    const play = () => Promise.race([video.play(), wait(5000).then(() => { throw new Error('tiempo') })])
     rec.start(1000)
-    try { await video.play() } catch {
+    try { await play() } catch {
       // el iPhone puede bloquear la reproducción con sonido: se sigue sin sonido
       video.muted = true
-      await video.play()
+      try { await play() } catch (e) { rec.stop(); stream.getTracks().forEach((t) => t.stop()); throw e }
     }
     draw()
     const ended = new Promise<void>((res) => { video.onended = () => res() })
+    // Si el vídeo deja de avanzar 8 s (app en segundo plano, ahorro de batería…), se abandona y se sube el original
+    let last = -1, lastAt = Date.now(), dog = 0
+    const stalled = new Promise<never>((_, rej) => {
+      dog = window.setInterval(() => {
+        if (video.currentTime !== last) { last = video.currentTime; lastAt = Date.now() }
+        else if (Date.now() - lastAt > 8000) rej(new Error('atascado'))
+      }, 1000)
+    })
     const stuck = wait(video.duration * 3000 + 20000).then(() => { throw new Error('tiempo') })
-    try { await Promise.race([ended, stuck]) } catch (e) { cancelAnimationFrame(raf); rec.stop(); stream.getTracks().forEach((t) => t.stop()); throw e }
+    try { await Promise.race([ended, stalled, stuck]) } catch (e) { clearInterval(dog); cancelAnimationFrame(raf); rec.stop(); stream.getTracks().forEach((t) => t.stop()); throw e }
+    clearInterval(dog)
     cancelAnimationFrame(raf)
     rec.stop(); await done
     stream.getTracks().forEach((t) => t.stop())

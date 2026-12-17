@@ -374,7 +374,7 @@ function DoneWorkout({ item }: { item: Item }) {
     if (!l) { setLog('none'); return }
     setLog(l)
     const [{ data: s }, { data: c }] = await Promise.all([
-      supabase.from('set_logs').select('*, exercises(name)').eq('log_id', l.id).order('set_number'),
+      supabase.from('set_logs').select('*, exercises!set_logs_exercise_id_fkey(name)').eq('log_id', l.id).order('set_number'),
       supabase.from('corrections').select('id, exercise_id, body').eq('log_id', l.id).order('created_at'),
     ])
     setSets((s ?? []) as DoneSet[]); setCorr(c ?? [])

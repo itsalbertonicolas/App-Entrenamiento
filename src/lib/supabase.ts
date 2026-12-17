@@ -75,24 +75,36 @@ export async function shrinkImage(file: Blob, max = 1600, quality = 0.82): Promi
 }
 
 export async function upload(path: string, file: Blob, onProgress?: (pct: number) => void) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Sin conexión. Inténtalo cuando tengas cobertura.')
   const body = await shrinkImage(file)
   const type = body.type || 'application/octet-stream'
   if (body.size > CHUNK) { await uploadInParts(path, body, type, onProgress); return path }
-  const r = await fetch(mediaUrl(path), { method: 'PUT', headers: { ...(await authHeaders()), 'content-type': type }, body })
+  const r = await timedFetch(mediaUrl(path), { method: 'PUT', headers: { ...(await authHeaders()), 'content-type': type }, body })
   if (!r.ok) throw new Error(await errorOf(r))
   return path
 }
 
-const CHUNK = 20 * 1024 * 1024
+// Trozos de 8 MB: con mala cobertura cada petición es corta y, si se corta, solo se repite ese trozo
+const CHUNK = 8 * 1024 * 1024
+const TIMEOUT = 150_000
+
+/** fetch que se cancela si tarda demasiado (en el gimnasio la conexión puede quedarse colgada sin dar error). */
+async function timedFetch(url: string, init: RequestInit) {
+  const ctl = new AbortController()
+  const t = setTimeout(() => ctl.abort(), TIMEOUT)
+  try { return await fetch(url, { ...init, signal: ctl.signal }) }
+  catch (e) { throw (e as Error).name === 'AbortError' ? new Error('La subida va muy lenta. Revisa la conexión e inténtalo de nuevo.') : new Error('No se pudo subir el archivo. Revisa la conexión.') }
+  finally { clearTimeout(t) }
+}
 const errorOf = async (r: Response) => ((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? 'No se pudo subir el archivo'
 
-// Archivos grandes (vídeos del iPhone): se suben en trozos de 20 MB
+// Archivos grandes (vídeos del iPhone): se suben en trozos
 async function uploadInParts(path: string, body: Blob, type: string, onProgress?: (pct: number) => void) {
   const base = mediaUrl(path)
   const call = async (url: string, init: RequestInit) => {
     for (let i = 0; ; i++) {
       try {
-        const r = await fetch(url, { ...init, headers: { ...(await authHeaders()), ...(init.headers ?? {}) } })
+        const r = await timedFetch(url, { ...init, headers: { ...(await authHeaders()), ...(init.headers ?? {}) } })
         if (r.ok) return r.json()
         if (r.status < 500 || i >= 2) throw new Error(await errorOf(r))
       } catch (e) { if (i >= 2) throw e }
