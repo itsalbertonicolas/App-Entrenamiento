@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { must, supabase, signedUrl, removeMedia } from '../lib/supabase'
+import { must, supabase, signedUrl, removeMedia, copyMedia } from '../lib/supabase'
 import { useSession } from '../lib/session'
 import { longDate, num, shortDate } from '../lib/format'
 import { Loading } from '../ui/bits'
@@ -88,12 +88,26 @@ export default function Corrections() {
   /** Corrección rápida: técnica correcta, sin escribir nada. Sin exId, para todos los ejercicios que aún no tienen corrección. */
   const [quick, setQuick] = useState(false)
   async function quickOk(exIds: string[]) {
-    if (!exIds.length || !sel) return
+    const log = logs?.find((l) => l.id === sel)
+    if (!exIds.length || !sel || !log) return
     setQuick(true)
     try {
-      await must(supabase.from('corrections').insert(exIds.map((id) => ({ log_id: sel, exercise_id: id, coach_id: profile!.id, body: QUICK_OK }))))
-      const who = logs?.find((l) => l.id === sel)?.profiles.full_name.split(' ')[0]
-      toast(`👌 Marcado como correcto. ${who ?? 'El cliente'} recibirá una notificación.`)
+      const rows = await must(supabase.from('corrections').insert(exIds.map((id) => ({ log_id: sel, exercise_id: id, coach_id: profile!.id, body: QUICK_OK }))).select('id, exercise_id')) as { id: string; exercise_id: string }[]
+      // También al chat del cliente: su vídeo con el mensaje debajo (o solo texto si ese ejercicio no tenía vídeo)
+      const exName = (id: string) => byEx.get(id)?.[0]?.exercises.name ?? 'Ejercicio'
+      const noVideo: { id: string; exercise_id: string }[] = []
+      for (const r of rows) {
+        const v = [...videos].reverse().find((x) => x.exercise_id === r.exercise_id)
+        if (!v) { noVideo.push(r); continue }
+        const ext = (v.path.split('.').pop() || 'mp4').replace(/[^\w]/g, '')
+        const path = await copyMedia(v.path, `correccion/${log.athlete_id}/${Date.now()}/video.${ext}`).catch(() => v.path)
+        await must(supabase.from('messages').insert({ athlete_id: log.athlete_id, sender_id: profile!.id, kind: 'video', media_path: path, body: `${QUICK_OK} · ${exName(r.exercise_id)}`, correction_id: r.id }))
+      }
+      if (noVideo.length) {
+        await must(supabase.from('messages').insert({ athlete_id: log.athlete_id, sender_id: profile!.id, kind: 'text',
+          body: `👌 ¡Técnica correcta en ${noVideo.map((r) => exName(r.exercise_id)).join(', ')}! Sigue así.`, correction_id: noVideo[0]!.id }))
+      }
+      toast(`👌 Enviado al chat de ${log.profiles.full_name.split(' ')[0]}.`)
       setEditing(null); loadLog(); loadLogs()
     } catch (e) { toast((e as Error).message) } finally { setQuick(false) }
   }

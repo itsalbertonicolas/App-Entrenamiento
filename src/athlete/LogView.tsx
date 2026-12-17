@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router-dom'
 import { must, supabase, upload, removeMedia } from '../lib/supabase'
 import { longDate, num, shortDate } from '../lib/format'
@@ -292,14 +293,34 @@ function VideoItem({ v, onDelete }: { v: TechVideo; onDelete: (v: TechVideo) => 
   )
 }
 
+/** Vista previa pequeña (como en Mensajes); al tocarla se abre a pantalla completa. */
 export function VideoBox({ path }: { path: string }) {
-  if (path.endsWith('.json')) return <CorrectionView path={path} />
-  return <PlainVideo path={path} />
+  const [open, setOpen] = useState(false)
+  const isCorr = path.endsWith('.json')
+  return (
+    <>
+      <button className="chat-thumb press" onClick={() => setOpen(true)} aria-label={isCorr ? 'Ver corrección' : 'Ver vídeo'} style={{ maxWidth: 240, height: 150 }}>
+        {!isCorr && <Thumb path={path} />}
+        <span className="chat-thumb-play"><Icon name="play" fill size={22} /></span>
+        <span className="chat-thumb-tag">⤢ Ampliar</span>
+      </button>
+      {open && createPortal(
+        <div className="media-viewer" role="dialog" aria-label="Vídeo">
+          <button className="media-close press" onClick={() => setOpen(false)} aria-label="Cerrar"><Icon name="x" size={22} /></button>
+          <div className="media-body">{isCorr ? <CorrectionView path={path} /> : <PlainVideo path={path} big />}</div>
+        </div>, document.body)}
+    </>
+  )
 }
 
-function PlainVideo({ path }: { path: string }) {
+function Thumb({ path }: { path: string }) {
+  const src = useSigned(path)
+  return src ? <video src={src + '#t=0.1'} muted playsInline preload="metadata" /> : null
+}
+
+function PlainVideo({ path, big }: { path: string; big?: boolean }) {
   const src = useSigned(path)
   const [gone, setGone] = useState(false)
   if (gone) return <div className="small mute">Este vídeo ya ha caducado y se ha borrado.</div>
-  return src ? <video onError={() => setGone(true)} controls playsInline preload="metadata" src={src} style={{ width: '100%', borderRadius: 14, background: '#000', display: 'block', maxHeight: '60vh' }} /> : <div className="small mute">Cargando vídeo…</div>
+  return src ? <video onError={() => setGone(true)} controls autoPlay={big} playsInline preload="metadata" src={src} style={{ width: '100%', borderRadius: 14, background: '#000', display: 'block', maxHeight: '80dvh' }} /> : <div className="small mute">Cargando vídeo…</div>
 }
