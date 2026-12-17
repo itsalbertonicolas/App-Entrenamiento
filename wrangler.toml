@@ -7,6 +7,8 @@ compatibility_date = "2026-12-01"
 SUPABASE_URL = "https://ietbllfsplghtczszguv.supabase.co"
 # Clave pública (anon) de Supabase: es pública por diseño, igual que en .env.production.
 SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlldGJsbGZzcGxnaHRjenN6Z3V2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxODk2MjgsImV4cCI6MjExMjc2NTYyOH0.wqUEzf5q9N7aamCbGz1eZLBCZeslV21MGVQatpCEJnU"
+# Clave pública de las notificaciones push (la privada va como secreto VAPID_PRIVATE en Cloudflare).
+VAPID_PUBLIC = "BEPR8nPsgYCG_0s766dp_DuRhol06ig51yC5Vr-oMI40p8sOIF2EKCNJXuBLe0HLIgUWTvDY-peyfHfHPS0blXI"
 
 [[r2_buckets]]
 binding = "MEDIA"

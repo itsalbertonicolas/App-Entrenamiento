@@ -8,6 +8,8 @@ export interface Env {
   SUPABASE_URL: string
   SUPABASE_ANON: string
   AI: any // Workers AI (gratis, con cupo diario)
+  VAPID_PUBLIC: string // clave pública de las notificaciones push (wrangler.toml)
+  VAPID_PRIVATE: string // clave privada de las notificaciones push (secreto en Cloudflare)
 }
 
 export const json = (data: unknown, status = 200) =>

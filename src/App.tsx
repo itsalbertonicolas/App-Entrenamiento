@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { SessionProvider, useSession } from './lib/session'
 import { configured, supabase } from './lib/supabase'
@@ -6,6 +6,7 @@ import { ToastProvider, useToast } from './ui/Toast'
 import { useLiveNotifications } from './lib/notify'
 import { useScheduledMessages, useTrainingReminder } from './lib/reminder'
 import { Loading } from './ui/bits'
+import { refreshPush } from './lib/push'
 import Login from './pages/Login'
 import Invite from './pages/Invite'
 import Onboarding from './pages/Onboarding'
@@ -43,6 +44,7 @@ function Gate({ children }: { children: ReactNode }) {
   useLiveNotifications(profile?.id, toast)
   useTrainingReminder(profile, toast)
   useScheduledMessages(profile?.id)
+  useEffect(() => { if (profile?.id) void refreshPush(profile.id) }, [profile?.id])
   if (loading) return <Loading />
   if (!session) return <Login />
   if (!profile) return (

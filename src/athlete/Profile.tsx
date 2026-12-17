@@ -7,6 +7,7 @@ import { loadCustomSound, playBuffer, playImpacts, unlockAudio } from '../lib/sf
 import { Avatar, Sheet, Switch } from '../ui/bits'
 import { useToast } from '../ui/Toast'
 import { BUILD } from '../lib/updater'
+import { disablePush, enablePush, pushOn, pushSupported } from '../lib/push'
 
 const PREFS = [['entreno', 'Recordatorio de entreno'], ['mensajes', 'Mensajes'], ['correcciones', 'Correcciones'], ['revisiones', 'Revisiones']] as const
 
@@ -17,7 +18,8 @@ export default function Profile() {
   const [name, setName] = useState(profile?.full_name ?? '')
   const [pass, setPass] = useState('')
   const [soundBusy, setSoundBusy] = useState(false)
-  const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied')
+  const [push, setPush] = useState(pushOn)
+  const [pushBusy, setPushBusy] = useState(false)
   if (!profile) return null
 
   const sound = typeof profile.notif_prefs?.sonido_record === 'string' ? profile.notif_prefs.sonido_record : null
@@ -90,10 +92,18 @@ export default function Profile() {
             </select>
           </div>
         )}
-        {perm !== 'granted' && 'Notification' in window && (
-          <div className="list-row between"><span className="small mute">Avisos en el móvil desactivados</span>
-            <button className="btn sm" onClick={async () => setPerm(await Notification.requestPermission())}>Activar</button></div>
-        )}
+        {pushSupported() || /iPhone|iPad/.test(navigator.userAgent) ? (
+          <div className="list-row between" style={{ ['--gap' as string]: '12px' }}>
+            <span className="stack" style={{ ['--gap' as string]: '2px' }}><span>Avisos con la app cerrada</span>
+              <span className="tiny mute">{push ? 'Activados en este móvil' : 'Te llegan aunque no tengas la app abierta'}</span></span>
+            <Switch label="Avisos con la app cerrada" on={push} onChange={async (v) => {
+              if (pushBusy) return
+              setPushBusy(true)
+              try { if (v) { await enablePush(profile!.id); toast('Avisos activados en este móvil') } else { await disablePush(); toast('Avisos desactivados en este móvil') } setPush(v) }
+              catch (e) { toast((e as Error).message) } finally { setPushBusy(false) }
+            }} />
+          </div>
+        ) : null}
       </section>
       <section className="card stack" style={{ ['--gap' as string]: '10px' }}>
         <div className="stack" style={{ ['--gap' as string]: '2px' }}>

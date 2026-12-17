@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { supabase, type Profile } from './supabase'
 import { iso } from './format'
+import { pushOn } from './push'
 
 /**
  * Recordatorio de entreno: si hoy toca entrenar y aún no está hecho, a partir de la hora elegida
@@ -26,7 +27,7 @@ export function useTrainingReminder(profile: Profile | null, toast: (m: string) 
       localStorage.setItem(key, today)
       const name = it.workouts?.name ?? it.title ?? 'tu entrenamiento'
       toast(`Hoy te toca: ${name}`)
-      if ('Notification' in window && Notification.permission === 'granted') {
+      if ('Notification' in window && Notification.permission === 'granted' && !pushOn()) {
         navigator.serviceWorker?.ready.then((r) => r.showNotification('Hoy te toca entrenar', { body: name, data: '/entreno/' + it.id, icon: '/icon-192.png' }))
           .catch(() => {})
       }
