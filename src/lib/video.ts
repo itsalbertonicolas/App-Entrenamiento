@@ -59,3 +59,20 @@ export async function shrinkVideo(file: File, onProgress?: (pct: number) => void
     video.remove(); URL.revokeObjectURL(url); ctx?.close().catch(() => {})
   }
 }
+
+/** Fotograma del vídeo (al segundo 0,5) en JPEG pequeño, para mostrarlo antes de cargar el vídeo. */
+export async function videoPoster(file: Blob): Promise<Blob | null> {
+  const url = URL.createObjectURL(file)
+  const v = document.createElement('video')
+  v.src = url; v.muted = true; v.playsInline = true; v.preload = 'auto'
+  try {
+    await Promise.race([new Promise<void>((res, rej) => { v.onloadeddata = () => res(); v.onerror = () => rej(new Error('vídeo')) }), wait(10000).then(() => { throw new Error('tiempo') })])
+    v.currentTime = Math.min(0.5, (v.duration || 1) / 2)
+    await Promise.race([new Promise<void>((res) => { v.onseeked = () => res() }), wait(5000)])
+    const k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight))
+    const c = document.createElement('canvas')
+    c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k)
+    c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height)
+    return await new Promise<Blob | null>((res) => c.toBlob(res, 'image/jpeg', 0.75))
+  } catch { return null } finally { URL.revokeObjectURL(url) }
+}

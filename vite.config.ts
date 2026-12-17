@@ -30,7 +30,15 @@ export default defineConfig({
           { src: 'icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { importScripts: ['push-sw.js'], navigateFallback: '/index.html', navigateFallbackDenylist: [/^\/api\//], globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      workbox: {
+        importScripts: ['push-sw.js'], navigateFallback: '/index.html', navigateFallbackDenylist: [/^\/api\//], globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Modo sin conexión: las consultas a Supabase se guardan y se usan si no hay cobertura (siempre se intenta la red primero)
+        runtimeCaching: [{
+          urlPattern: ({ url, request }) => request.method === 'GET' && url.hostname.endsWith('.supabase.co') && url.pathname.startsWith('/rest/v1/'),
+          handler: 'NetworkFirst',
+          options: { cacheName: 'supabase-api', networkTimeoutSeconds: 6, expiration: { maxEntries: 400, maxAgeSeconds: 14 * 86400 }, cacheableResponse: { statuses: [200] } },
+        }],
+      },
     }),
   ],
 })

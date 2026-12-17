@@ -6,8 +6,10 @@ import { iso, num, shortDate } from '../lib/format'
 import { useMetrics } from './data'
 import { useSigned } from '../ui/bits'
 import { useToast } from '../ui/Toast'
+import { TrendChart } from '../ui/TrendChart'
 import { Icon } from '../ui/Icon'
-import { fmtSet, useRecords } from '../lib/training'
+import { bestSet, exerciseHistory, fmtSet, useRecords, type Session } from '../lib/training'
+import { Sheet } from '../ui/bits'
 
 const SERIES = [
   { k: 'weight', label: 'Peso', unit: 'kg' },
@@ -203,41 +205,6 @@ function Mannequin({ pose }: { pose: 'frontal' | 'lateral' | 'espalda' }) {
   )
 }
 
-/** Gráfica de evolución con zona sombreada, valores mínimo/máximo y fechas. */
-function TrendChart({ points, unit, fmt }: { points: { date: string; v: number }[]; unit: string; fmt: (v: number) => string }) {
-  const w = 320, h = 160, l = 6, r = 6, t = 26, b = 22
-  if (points.length < 2) return (
-    <div style={{ position: 'relative' }}>
-      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} aria-hidden>
-        {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={w} y1={h * f} y2={h * f} stroke="#EEF1F6" />)}
-        <path d={`M${l} ${h - 40} C 90 ${h - 70}, 150 ${h - 30}, 210 ${h - 70} S ${w - r} ${h - 90}, ${w - r} ${h - 95}`} fill="none" stroke="#D5DFF8" strokeWidth="3" strokeDasharray="6 6" />
-      </svg>
-      <span className="small mute" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 20 }}>
-        {points.length === 1 ? 'Registra otro día para ver tu evolución' : 'Registra tu primer dato para empezar la gráfica'}
-      </span>
-    </div>
-  )
-  const vs = points.map((p) => p.v), mn = Math.min(...vs), mx = Math.max(...vs), span = mx - mn || 1
-  const t0 = new Date(points[0]!.date).getTime(), t1 = new Date(points.at(-1)!.date).getTime(), ts = t1 - t0 || 1
-  const xy = points.map((p) => [l + ((new Date(p.date).getTime() - t0) / ts) * (w - l - r), t + (1 - (p.v - mn) / span) * (h - t - b)] as const)
-  const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ')
-  const area = `${line} L${xy.at(-1)![0]} ${h - b} L${xy[0]![0]} ${h - b} Z`
-  const last = xy.at(-1)!
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} role="img" aria-label={`Gráfica: de ${fmt(points[0]!.v)} a ${fmt(points.at(-1)!.v)} ${unit}`} className="enter">
-      <defs><linearGradient id="tc-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#2563EB" stopOpacity=".22" /><stop offset="1" stopColor="#2563EB" stopOpacity="0" /></linearGradient></defs>
-      {[0, 0.5, 1].map((f) => <line key={f} x1="0" x2={w} y1={t + f * (h - t - b)} y2={t + f * (h - t - b)} stroke="#EEF1F6" />)}
-      <path d={area} fill="url(#tc-g)" />
-      <path d={line} fill="none" stroke="#2563EB" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      {xy.length <= 31 && xy.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.5" fill="#2563EB" />)}
-      <circle cx={last[0]} cy={last[1]} r="6" fill="#2563EB" stroke="#fff" strokeWidth="3" />
-      <text x={w - r} y={12} textAnchor="end" fontSize="10" fill="#8A90A0">mín {fmt(mn)} · máx {fmt(mx)}</text>
-      <text x={l} y={h - 6} fontSize="10" fill="#8A90A0">{shortDate(points[0]!.date)}</text>
-      <text x={w - r} y={h - 6} textAnchor="end" fontSize="10" fill="#8A90A0">{shortDate(points.at(-1)!.date)}</text>
-    </svg>
-  )
-}
-
 function Photo({ path, label, onDelete }: { path: string; label: string; onDelete?: () => void }) {
   const src = useSigned(path)
   const [ask, setAsk] = useState(false)
@@ -270,13 +237,19 @@ export default function Evolution() {
 
 function Records({ athleteId }: { athleteId: string }) {
   const recs = useRecords(athleteId)
+  const [sel, setSel] = useState<{ name: string; sessions: Session[] | null } | null>(null)
+  async function open(id: string, name: string) {
+    setSel({ name, sessions: null })
+    const h = await exerciseHistory(athleteId, [id])
+    setSel({ name, sessions: h.get(id) ?? [] })
+  }
   if (!recs) return <div className="card empty small">Cargando…</div>
   if (!recs.length) return <div className="card empty small">Aquí aparecerán tus mejores marcas en cada ejercicio cuando registres entrenos.</div>
   const recent = Date.now() - 14 * 864e5
   return (
     <section className="card stack" style={{ borderRadius: 24, ['--gap' as string]: '2px', padding: '8px 16px' }}>
       {recs.map((r) => (
-        <div key={r.exerciseId} className="row" style={{ padding: '12px 0', borderBottom: '1px solid var(--line-2)', ['--gap' as string]: '12px' }}>
+        <button key={r.exerciseId} className="row press" onClick={() => open(r.exerciseId, r.name)} aria-label={`Ver progreso de ${r.name}`} style={{ width: '100%', textAlign: 'left', padding: '12px 0', borderBottom: '1px solid var(--line-2)', ['--gap' as string]: '12px' }}>
           <span className="avatar" style={{ width: 40, height: 40, borderRadius: 12, background: new Date(r.date).getTime() > recent ? 'linear-gradient(135deg,#FACC15,#F59E0B)' : 'var(--blue-soft)', color: new Date(r.date).getTime() > recent ? '#fff' : 'var(--blue)', flexShrink: 0 }}>
             <Icon name="trophy" size={19} />
           </span>
@@ -285,8 +258,45 @@ function Records({ athleteId }: { athleteId: string }) {
             <span className="tiny mute">{shortDate(r.date)} · {r.sessions} {r.sessions === 1 ? 'sesión' : 'sesiones'}</span>
           </span>
           <span className="display" style={{ fontSize: 16, whiteSpace: 'nowrap' }}>{fmtSet({ ...r.best, rir: null })}</span>
-        </div>
+        </button>
       ))}
+      <span className="tiny mute" style={{ padding: '10px 0 4px' }}>Toca un ejercicio para ver cómo han subido tus cargas.</span>
+      {sel && <LoadSheet name={sel.name} sessions={sel.sessions} onClose={() => setSel(null)} />}
     </section>
+  )
+}
+
+/** Progreso de cargas de un ejercicio: peso máximo y 1RM estimado por sesión. */
+function LoadSheet({ name, sessions, onClose }: { name: string; sessions: Session[] | null; onClose: () => void }) {
+  const [mode, setMode] = useState<'peso' | 'rm'>('peso')
+  const pts = (sessions ?? []).map((x) => {
+    const b = bestSet(x.sets)
+    // 1RM estimado (Epley) con la mejor serie de la sesión
+    const rm = Math.max(0, ...x.sets.filter((s) => s.weight != null && s.reps).map((s) => s.weight! * (1 + s.reps! / 30)))
+    return { date: x.date, v: mode === 'peso' ? b?.weight ?? NaN : rm ? Math.round(rm * 2) / 2 : NaN }
+  }).filter((p) => !isNaN(p.v)).reverse()
+  const kg = (v: number) => `${String(v).replace('.', ',')} kg`
+  const diff = pts.length >= 2 ? pts.at(-1)!.v - pts[0]!.v : 0
+  return (
+    <Sheet title={name} onClose={onClose}>
+      {!sessions ? <div className="empty small">Cargando…</div> : (
+        <div className="stack" style={{ ['--gap' as string]: '14px' }}>
+          <div className="seg">
+            <button aria-pressed={mode === 'peso'} onClick={() => setMode('peso')}>Peso máximo</button>
+            <button aria-pressed={mode === 'rm'} onClick={() => setMode('rm')}>1RM estimado</button>
+          </div>
+          {pts.length >= 2 && <span className="small" style={{ fontWeight: 600, color: diff >= 0 ? 'var(--blue)' : 'var(--warn-deep)' }}>{diff >= 0 ? '+' : ''}{kg(Math.round(diff * 10) / 10)} desde {shortDate(pts[0]!.date)}</span>}
+          <TrendChart points={pts} unit="kg" fmt={kg} />
+          {mode === 'rm' && <span className="tiny mute">El 1RM estimado es el peso que podrías levantar una vez, calculado a partir de tu mejor serie (fórmula de Epley). Es orientativo.</span>}
+          <div className="stack" style={{ ['--gap' as string]: '6px' }}>
+            {sessions.slice(0, 10).map((x) => (
+              <div key={x.logId} className="row between small" style={{ padding: '8px 0', borderTop: '1px solid var(--line-2)' }}>
+                <span>{shortDate(x.date)}</span><span className="mute">{x.sets.map((s) => fmtSet({ ...s, rir: null })).join(' · ')}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </Sheet>
   )
 }

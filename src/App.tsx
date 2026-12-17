@@ -7,6 +7,7 @@ import { useLiveNotifications } from './lib/notify'
 import { useScheduledMessages, useTrainingReminder } from './lib/reminder'
 import { Loading } from './ui/bits'
 import { refreshPush } from './lib/push'
+import { useOfflineSync } from './lib/offline'
 import Login from './pages/Login'
 import Invite from './pages/Invite'
 import Onboarding from './pages/Onboarding'
@@ -44,6 +45,7 @@ function Gate({ children }: { children: ReactNode }) {
   useLiveNotifications(profile?.id, toast)
   useTrainingReminder(profile, toast)
   useScheduledMessages(profile?.id)
+  useOfflineSync(profile?.id, toast)
   useEffect(() => { if (profile?.id) void refreshPush(profile.id) }, [profile?.id])
   if (loading) return <Loading />
   if (!session) return <Login />

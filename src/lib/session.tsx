@@ -13,15 +13,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async (s: Session | null) => {
     setSession(s)
     if (!s) { setProfile(null); setLoading(false); return }
-    const { data } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()
-    setProfile(data as Profile | null)
+    const { data, error } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()
+    // Sin conexión: se usa el último perfil guardado en el móvil para poder entrenar igual
+    const key = 'doryoku-profile-' + s.user.id
+    if (data) localStorage.setItem(key, JSON.stringify(data))
+    const cached = error ? localStorage.getItem(key) : null
+    setProfile((data ?? (cached ? JSON.parse(cached) : null)) as Profile | null)
     setLoading(false)
   }, [])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => load(data.session))
     // No se puede consultar Supabase dentro de este aviso (se bloquea): lo dejamos para justo después.
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { setTimeout(() => { load(s) }, 0) })
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      // Al cerrar sesión se borran los datos guardados para el modo sin conexión
+      if (e === 'SIGNED_OUT') { void caches?.delete('supabase-api'); Object.keys(localStorage).filter((k) => k.startsWith('doryoku-w-') || k.startsWith('doryoku-hist-')).forEach((k) => localStorage.removeItem(k)) }
+      setTimeout(() => { load(s) }, 0)
+    })
     return () => sub.subscription.unsubscribe()
   }, [load])
 

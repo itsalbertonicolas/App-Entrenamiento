@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { doneOffline } from '../lib/offline'
 import { useSession } from '../lib/session'
 import { supabase, signedUrl } from '../lib/supabase'
 import { DAYS, addDays, iso, num } from '../lib/format'
@@ -13,7 +14,9 @@ type Res = { id: string; title: string; kind: 'pdf' | 'video' | 'file'; url: str
 export default function Home() {
   const { profile } = useSession()
   const [ws] = useState(thisWeek)
-  const { items } = useWeek(profile?.id, ws)
+  const { items: rawItems } = useWeek(profile?.id, ws)
+  // Entrenos terminados sin conexión (aún sin enviar) cuentan como hechos
+  const items = rawItems?.map((i) => (i.done_at || !doneOffline(i.id) ? i : { ...i, done_at: new Date().toISOString() }))
   const { metrics } = useMetrics(profile?.id)
   const [res, setRes] = useState<Res[]>([])
   const streak = useStreak(profile?.id)
