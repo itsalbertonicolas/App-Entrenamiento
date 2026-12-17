@@ -6,7 +6,8 @@ import { Icon } from '../ui/Icon'
 import { supabase } from '../lib/supabase'
 import { useSession } from '../lib/session'
 import { time, shortDate } from '../lib/format'
-import { useClients } from './data'
+import { useClients, useList } from './data'
+import type { QuickReply } from './QuickReplies'
 import { Avatar, Loading } from '../ui/bits'
 
 export default function CoachMessages() {
@@ -28,7 +29,10 @@ export default function CoachMessages() {
   const today = new Date().toDateString()
   return (
     <div className="stack enter" style={{ ['--gap' as string]: '18px' }}>
-      <h1 className="display h1">Mensajes</h1>
+      <div className="row between wrap">
+        <h1 className="display h1">Mensajes</h1>
+        <Link to="/entrenador/respuestas" className="btn sm ghost" style={{ textDecoration: 'none' }}><Icon name="bolt" size={16} /> Respuestas rápidas</Link>
+      </div>
       <section className="card" style={{ padding: '4px 16px' }}>
         {list.length === 0 && <div className="empty">Sin clientes todavía.</div>}
         {list.map((c) => {
@@ -54,6 +58,7 @@ export function CoachChat() {
   const { id } = useParams()
   const { profile } = useSession()
   const nav = useNavigate()
+  const { rows: quick } = useList<QuickReply>('quick_replies', 'id,title,body,keywords,auto', 'title')
   const [c, setC] = useState<{ full_name: string; avatar_path: string | null } | null>(null)
   useEffect(() => { if (id) supabase.from('profiles').select('full_name, avatar_path').eq('id', id).single().then(({ data }) => setC(data)) }, [id])
   if (!profile || !id) return <Loading />
@@ -64,7 +69,7 @@ export function CoachChat() {
         <strong className="grow" style={{ fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c?.full_name ?? ''}</strong>
       </header>
       <div className="chat-scroll">
-        <Chat athleteId={id} meId={profile.id} bottomOffset={0} />
+        <Chat athleteId={id} meId={profile.id} bottomOffset={0} quick={quick ?? []} />
       </div>
     </div>, document.body)
 }

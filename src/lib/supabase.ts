@@ -25,7 +25,7 @@ export type WorkoutExercise = { id: string; workout_id: string; exercise_id: str
 export type CalendarItem = { id: string; athlete_id: string; date: string; kind: 'workout' | 'checkin' | 'task' | 'rest' | 'form' | 'video' | 'document' | 'message' | 'cardio'; resource_id?: string | null; resources?: { title: string; kind: string; url: string | null; path: string | null } | null; workout_id: string | null; title: string | null; done_at: string | null; details?: string | null; response?: Record<string, string> | null; workouts?: Workout | null }
 export type Activity = { id: string; athlete_id: string; date: string; kind: string; duration_min: number; intensity: 'suave' | 'moderada' | 'intensa' | null; distance_km: number | null; calories: number | null; avg_hr: number | null; feeling: number | null; notes: string | null }
 export type Metric = { id: string; date: string; weight: number | null; steps: number | null; waist: number | null; hip: number | null; chest: number | null; arm: number | null; thigh: number | null }
-export type Message = { id: string; athlete_id: string; sender_id: string; body: string | null; kind: 'text' | 'audio' | 'image' | 'video'; media_path: string | null; created_at: string; read_at: string | null }
+export type Message = { id: string; athlete_id: string; sender_id: string; body: string | null; kind: 'text' | 'audio' | 'image' | 'video'; media_path: string | null; created_at: string; read_at: string | null; auto?: boolean }
 
 /** Lanza el error de Supabase para que lo recoja quien llama. */
 export async function must<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<NonNullable<T>> {

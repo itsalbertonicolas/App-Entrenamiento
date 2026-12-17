@@ -33,6 +33,8 @@ const Resources = lazy(() => import('./coach/Resources'))
 const CoachMessages = lazy(() => import('./coach/CoachMessages'))
 const CoachChat = lazy(() => import('./coach/CoachMessages').then((m) => ({ default: m.CoachChat })))
 const Business = lazy(() => import('./coach/Business'))
+const Inbox = lazy(() => import('./coach/Inbox'))
+const QuickReplies = lazy(() => import('./coach/QuickReplies'))
 
 function Gate({ children }: { children: ReactNode }) {
   const { session, profile, loading } = useSession()
@@ -82,6 +84,7 @@ export default function App() {
                 <Route path="/registro/:logId" element={<LogView />} />
                 <Route path="/entrenador" element={<CoachOnly><CoachShell /></CoachOnly>}>
                   <Route index element={<Dashboard />} />
+                  <Route path="bandeja" element={<Inbox />} />
                   <Route path="experto" element={<Experto />} />
                   <Route path="clientes" element={<Clients />} />
                   <Route path="clientes/:id" element={<ClientDetail />} />
@@ -92,6 +95,7 @@ export default function App() {
                   <Route path="recursos" element={<Resources />} />
                   <Route path="mensajes" element={<CoachMessages />} />
                   <Route path="mensajes/:id" element={<CoachChat />} />
+                  <Route path="respuestas" element={<QuickReplies />} />
                   <Route path="negocio" element={<Business />} />
                   <Route path="mas" element={<More />} />
                 </Route>

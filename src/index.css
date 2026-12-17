@@ -457,3 +457,7 @@ html:has(.onb), body:has(.onb) { background: #fff }
 .tour-act > button:first-child { font-size: 14px; color: #6F6A64; padding: 10px 0 }
 .tour-next { height: 42px; padding: 0 20px; border-radius: 21px; background: #1F1D1B; color: #fff; font-size: 14px; font-weight: 500 }
 @media (prefers-reduced-motion: reduce) { .tour-ring { animation: none } .onb-in-r, .onb-in-l { animation: none } }
+
+/* Respuestas rápidas del chat del entrenador */
+.chat-quick { display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px; background: var(--bg); scrollbar-width: none }
+.chat-quick::-webkit-scrollbar { display: none }

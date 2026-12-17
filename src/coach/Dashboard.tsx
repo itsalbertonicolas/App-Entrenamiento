@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
+import type { InboxCtx } from './Inbox'
+import { Icon } from '../ui/Icon'
 import { useClients, type ClientRow } from './data'
 import { supabase } from '../lib/supabase'
 import { useSession } from '../lib/session'
@@ -39,6 +41,7 @@ export default function Dashboard() {
   const { clients } = useClients()
   const pay = useBusinessKpis()
   const [range, setRange] = useState<'week' | 'month'>('month')
+  const { inbox } = useOutletContext<InboxCtx>()
   if (!clients) return <Loading />
   const k = kpisFor(clients, pay), prev = kpisFor(clients, pay, 1)
   const rated = clients.filter((c) => !c.isMe && c.status === 'activo' && c[range] != null).sort((a, b) => a[range]! - b[range]!)
@@ -57,6 +60,21 @@ export default function Dashboard() {
           <button aria-pressed={range === 'month'} onClick={() => setRange('month')}>Mes</button>
         </div>
       </div>
+      {inbox && inbox.total > 0 && (
+        <Link to="/entrenador/bandeja" className="card row press" style={{ textDecoration: 'none', color: 'inherit', borderRadius: 20, ['--gap' as string]: '12px' }}>
+          <span className="avatar" style={{ width: 44, height: 44, borderRadius: 14, background: 'var(--blue-soft)', color: 'var(--blue)', flexShrink: 0 }}><Icon name="bell" size={22} /></span>
+          <span className="stack grow" style={{ ['--gap' as string]: '2px' }}>
+            <strong>Te esperan {inbox.total} {inbox.total === 1 ? 'cosa' : 'cosas'}</strong>
+            <span className="small mute">{[
+              inbox.msgs.length && `${inbox.msgs.length} ${inbox.msgs.length === 1 ? 'mensaje' : 'mensajes'}`,
+              inbox.videos.length && `${inbox.videos.length} ${inbox.videos.length === 1 ? 'vídeo' : 'vídeos'} sin corregir`,
+              inbox.forms.length && `${inbox.forms.length} ${inbox.forms.length === 1 ? 'formulario' : 'formularios'}`,
+              inbox.drops.length && `${inbox.drops.length} ${inbox.drops.length === 1 ? 'cliente ha bajado' : 'clientes han bajado'} mucho`,
+            ].filter(Boolean).join(' · ')}</span>
+          </span>
+          <Icon name="next" size={18} />
+        </Link>
+      )}
       <div className="auto-grid" style={{ ['--min' as string]: '160px' }}>
         <Kpi label="Clientes activos" value={String(k.activos)} />
         <Kpi label="Altas este mes" value={String(k.altas)} note={`${prev.altas} el mes pasado`} />
