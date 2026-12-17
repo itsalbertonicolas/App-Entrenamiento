@@ -11,6 +11,7 @@ import { EvolutionView } from '../athlete/Evolution'
 import { STATUS_STYLE, useList } from './data'
 import PlanCalendar from './PlanCalendar'
 import { useClientNotes } from './notes'
+import { feeStatus, type Fee } from './fees'
 
 const TABS = [['planificacion', 'Planificación'], ['entrenos', 'Entrenos'], ['evolucion', 'Evolución'], ['resumen', 'Información'], ['notas', 'Notas privadas'], ['archivos', 'Archivos'], ['pagos', 'Pagos']] as const
 
@@ -173,6 +174,7 @@ function PaymentsTab({ athleteId, coachId }: { athleteId: string; coachId: strin
   }
   return (
     <div className="auto-grid" style={{ ['--min' as string]: '280px', alignItems: 'start' }}>
+      <FeeCard athleteId={athleteId} coachId={coachId} payments={rows.map((r) => ({ athlete_id: athleteId, paid_on: r.paid_on }))} />
       <section className="card stack">
         <span className="h2" style={{ fontSize: 15 }}>Registrar pago</span>
         <div className="grid">
@@ -237,6 +239,48 @@ function NotesTab({ value, updated, missing, onSave }: { value: string; updated?
       {missing && <span className="small" style={{ background: 'var(--warn-soft)', color: 'var(--warn-deep)', borderRadius: 12, padding: '10px 12px' }}>Falta ejecutar el SQL nuevo en Supabase para poder guardar notas y etiquetas.</span>}
       <textarea className="input" rows={10} placeholder={'Lo que quieras recordar de este cliente:\nle molesta la rodilla izquierda en sentadilla profunda, prefiere entrenar por la mañana…'} value={text} onChange={(e) => setText(e.target.value)} aria-label="Notas privadas" />
       <button className="btn" onClick={save} disabled={busy || text === value}>{busy ? 'Guardando…' : 'Guardar notas'}</button>
+    </section>
+  )
+}
+
+/** Cuota mensual del cliente y si está al día. */
+function FeeCard({ athleteId, coachId, payments }: { athleteId: string; coachId: string; payments: { athlete_id: string; paid_on: string }[] }) {
+  const toast = useToast()
+  const [fee, setFee] = useState<Fee | null>(null)
+  const [f, setF] = useState({ amount: '', due_day: '1' })
+  const [missing, setMissing] = useState(false)
+  useEffect(() => {
+    supabase.from('client_fees').select('athlete_id, amount, due_day, active').eq('athlete_id', athleteId).maybeSingle().then(({ data, error }) => {
+      setMissing(!!error); setFee(data as Fee | null)
+      if (data) setF({ amount: String(data.amount).replace('.', ','), due_day: String(data.due_day) })
+    })
+  }, [athleteId])
+  async function save(active = true) {
+    const amount = Number(f.amount.replace(',', '.'))
+    if (active && !amount) return toast('Indica el importe de la cuota')
+    const row = { athlete_id: athleteId, coach_id: coachId, amount: amount || 0, due_day: Number(f.due_day), active, updated_at: new Date().toISOString() }
+    const { error } = await supabase.from('client_fees').upsert(row)
+    if (error) return toast(error.message.includes('client_fees') ? 'Falta actualizar la base de datos (SQL de la fase 3).' : error.message)
+    setFee(row); toast(active ? 'Cuota guardada' : 'Cuota desactivada')
+  }
+  const st = fee?.active ? feeStatus(fee, payments) : null
+  return (
+    <section className="card stack">
+      <span className="h2" style={{ fontSize: 15 }}>Cuota mensual</span>
+      {missing && <span className="small mute">Ejecuta el SQL de la fase 3 en Supabase para controlar las cuotas.</span>}
+      {st && <span className="small" style={{ borderRadius: 12, padding: '10px 12px', fontWeight: 600, background: st.overdue ? 'var(--warn-soft)' : 'var(--blue-soft)', color: st.overdue ? 'var(--warn-deep)' : 'var(--blue-deep)' }}>
+        {st.overdue ? `Vencida hace ${st.days} ${st.days === 1 ? 'día' : 'días'} (vencía el ${shortDate(st.due)})` : st.paid ? `Al día. Próximo vencimiento: ${shortDate(st.next)}` : 'Vence hoy'}
+      </span>}
+      <div className="grid">
+        <input className="input" inputMode="decimal" aria-label="Importe de la cuota" placeholder="Importe (€/mes)" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+        <select className="input" aria-label="Día de vencimiento" value={f.due_day} onChange={(e) => setF({ ...f, due_day: e.target.value })}>
+          {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>Vence el día {d}</option>)}
+        </select>
+      </div>
+      <div className="row" style={{ ['--gap' as string]: '8px' }}>
+        {fee?.active && <button className="btn ghost" onClick={() => save(false)}>Desactivar</button>}
+        <button className="btn grow" onClick={() => save(true)}>{fee?.active ? 'Guardar cambios' : 'Activar cuota'}</button>
+      </div>
     </section>
   )
 }

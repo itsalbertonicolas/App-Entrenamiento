@@ -3,12 +3,14 @@ import { useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { addDays, iso, startOfWeek } from '../lib/format'
 import { useSession } from '../lib/session'
+import { feeStatus, type Fee } from './fees'
 
 export type InboxMsg = { athlete_id: string; name: string; body: string | null; kind: string; created_at: string }
 export type InboxVideo = { log_id: string; athlete_id: string; name: string; workout: string; performed_at: string }
 export type InboxForm = { id: string; athlete_id: string; name: string; title: string; date: string; details: string | null; response: Record<string, string> | null }
 export type InboxDrop = { athlete_id: string; name: string; before: number; weeks: number[] }
-export type Inbox = { msgs: InboxMsg[]; videos: InboxVideo[]; forms: InboxForm[]; drops: InboxDrop[]; reviewable: boolean; total: number }
+export type InboxFee = { athlete_id: string; name: string; amount: number; days: number }
+export type Inbox = { msgs: InboxMsg[]; videos: InboxVideo[]; forms: InboxForm[]; drops: InboxDrop[]; fees: InboxFee[]; reviewable: boolean; total: number }
 
 /**
  * Caída drástica: el cliente cumplía (media de las 4 semanas anteriores ≥ 70 %) y la última semana
@@ -78,7 +80,19 @@ export function useInbox() {
       const d = detectDrop(weeks)
       if (d) drops.push({ athlete_id: p.id, name: p.full_name, before: d.before, weeks: d.recent })
     }
-    setInbox({ msgs, videos, forms, drops, reviewable, total: msgs.length + videos.length + forms.length + drops.length })
+    // 5. Cuotas vencidas (si falta la tabla client_fees, no sale nada)
+    const fees: InboxFee[] = []
+    const { data: fs } = await supabase.from('client_fees').select('athlete_id, amount, due_day, active').eq('coach_id', profile.id).eq('active', true)
+    if (fs?.length) {
+      const { data: pays } = await supabase.from('payments').select('athlete_id, paid_on').eq('coach_id', profile.id).gte('paid_on', iso(addDays(new Date(), -45)))
+      for (const f of fs as Fee[]) {
+        const p = people.find((x) => x.id === f.athlete_id)
+        if (!p || p.status !== 'activo') continue
+        const st = feeStatus(f, pays ?? [])
+        if (st.overdue) fees.push({ athlete_id: f.athlete_id, name: p.full_name, amount: Number(f.amount), days: st.days })
+      }
+    }
+    setInbox({ msgs, videos, forms, drops, fees, reviewable, total: msgs.length + videos.length + forms.length + drops.length + fees.length })
   }, [profile])
   useEffect(() => {
     void load()

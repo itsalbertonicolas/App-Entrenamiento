@@ -37,6 +37,7 @@ const CoachChat = lazy(() => import('./coach/CoachMessages').then((m) => ({ defa
 const Business = lazy(() => import('./coach/Business'))
 const Inbox = lazy(() => import('./coach/Inbox'))
 const QuickReplies = lazy(() => import('./coach/QuickReplies'))
+const Challenges = lazy(() => import('./coach/Challenges'))
 
 function Gate({ children }: { children: ReactNode }) {
   const { session, profile, loading } = useSession()
@@ -100,6 +101,7 @@ export default function App() {
                   <Route path="mensajes" element={<CoachMessages />} />
                   <Route path="mensajes/:id" element={<CoachChat />} />
                   <Route path="respuestas" element={<QuickReplies />} />
+                  <Route path="retos" element={<Challenges />} />
                   <Route path="negocio" element={<Business />} />
                   <Route path="mas" element={<More />} />
                 </Route>

@@ -27,7 +27,7 @@ function usePendingCorrections() {
 export const COACH_LINKS = [
   ['', 'Panel', 'grid'], ['bandeja', 'Bandeja', 'bell'], ['experto', 'Experto', 'chat'], ['clientes', 'Clientes', 'users'], ['correcciones', 'Correcciones', 'edit'], ['programas', 'Programas', 'calendar'],
   ['entrenamientos', 'Entrenamientos', 'dumbbell'], ['ejercicios', 'Ejercicios', 'play'], ['recursos', 'Recursos', 'file'],
-  ['mensajes', 'Mensajes', 'chat'], ['negocio', 'Negocio', 'euro'],
+  ['mensajes', 'Mensajes', 'chat'], ['retos', 'Retos', 'trophy'], ['negocio', 'Negocio', 'euro'],
 ] as const
 
 export default function CoachShell() {
@@ -80,7 +80,7 @@ export function More() {
   return (
     <div className="stack enter">
       <h1 className="display h1">Más</h1>
-      {COACH_LINKS.filter(([k]) => ['bandeja', 'entrenamientos', 'ejercicios', 'recursos', 'mensajes', 'negocio'].includes(k)).map(([k, l, i]) => (
+      {COACH_LINKS.filter(([k]) => ['bandeja', 'entrenamientos', 'ejercicios', 'recursos', 'mensajes', 'retos', 'negocio'].includes(k)).map(([k, l, i]) => (
         <Link key={k} to={`/entrenador/${k}`} className="card row press" style={{ textDecoration: 'none', color: 'inherit' }}>
           <span className="avatar" style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--blue-soft)', color: 'var(--blue)' }}><Icon name={i} size={20} /></span>
           <strong className="grow">{l}</strong><Icon name="next" size={18} />

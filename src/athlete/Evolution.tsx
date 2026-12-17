@@ -7,6 +7,7 @@ import { useMetrics } from './data'
 import { useSigned } from '../ui/bits'
 import { useToast } from '../ui/Toast'
 import { TrendChart } from '../ui/TrendChart'
+import { Achievements, MonthlyReport, PhotoCompare } from './Progress'
 import { Icon } from '../ui/Icon'
 import { bestSet, exerciseHistory, fmtSet, useRecords, type Session } from '../lib/training'
 import { Sheet } from '../ui/bits'
@@ -29,7 +30,9 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
   const [params] = useSearchParams()
   const revision = params.get('revision')
   const toast = useToast()
-  const [tab, setTab] = useState<'peso' | 'fotos' | 'medidas' | 'pasos' | 'records'>('peso')
+  type Tab = 'peso' | 'fotos' | 'medidas' | 'pasos' | 'records' | 'informe' | 'logros'
+  const [tab, setTab] = useState<Tab>((['informe', 'logros', 'fotos', 'records'] as string[]).includes(params.get('tab') ?? '') ? params.get('tab') as Tab : 'peso')
+  const [compare, setCompare] = useState(false)
 
   const loadPhotos = async () => {
     const { data } = await supabase.from('progress_photos').select('*').eq('athlete_id', athleteId).order('date', { ascending: false })
@@ -65,7 +68,7 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
       {revision && <div className="card small pop" style={{ background: 'var(--blue-soft)', color: 'var(--blue-deep)' }}>Revisión: registra tu peso, fotos y medidas de hoy.</div>}
 
       <div className="seg evo-tabs" role="tablist">
-        {([['peso', 'Peso'], ['fotos', 'Fotos'], ['medidas', 'Medidas'], ['pasos', 'Pasos'], ['records', 'Récords']] as const).map(([k, l]) => (
+        {([['peso', 'Peso'], ['fotos', 'Fotos'], ['medidas', 'Medidas'], ['pasos', 'Pasos'], ['records', 'Récords'], ['informe', 'Informe'], ['logros', 'Logros']] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -92,8 +95,10 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
               : <div key={a} style={st}>{inner}</div>
           })}
         </div>
-        {photos.length > 0 && <span className="small mute" style={{ paddingTop: 4 }}>Fotos subidas</span>}
-        {photos.length > 0 && (
+        {photos.length > 1 && <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setCompare(!compare)}>{compare ? 'Ver todas las fotos' : 'Comparar fotos'}</button>}
+        {compare && <PhotoCompare photos={photos} />}
+        {photos.length > 0 && !compare && <span className="small mute" style={{ paddingTop: 4 }}>Fotos subidas</span>}
+        {photos.length > 0 && !compare && (
           <div className="grid" style={{ ['--cols' as string]: 3, gap: 8 }}>
             {photos.map((p) => <Photo key={p.id} path={p.path} label={`${shortDate(p.date)} · ${p.angle}`} onDelete={canEdit ? () => removePhoto(p.id, p.path) : undefined} />)}
           </div>
@@ -105,6 +110,8 @@ export function EvolutionView({ athleteId, canEdit }: { athleteId: string; canEd
       {tab === 'pasos' && <MetricCard title="Pasos" keys={['steps']} metrics={metrics} canEdit={canEdit} onSave={save} />}
 
       {tab === 'records' && <Records athleteId={athleteId} />}
+      {tab === 'informe' && <MonthlyReport athleteId={athleteId} />}
+      {tab === 'logros' && <Achievements athleteId={athleteId} />}
       </div>
     </div>
   )

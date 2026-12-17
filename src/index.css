@@ -162,7 +162,8 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 .week-day.today { background: linear-gradient(160deg, var(--blue-2), var(--blue)); color: #fff; box-shadow: 0 8px 18px rgba(37,99,235,.35); transform: translateY(-3px) }
 .week-day.today .wd-l { color: rgba(255,255,255,.85); font-size: 10px }
 .week-day.today .wd-tick { background: #fff; color: #16A34A }
-.evo-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100% }
+.evo-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(68px, 1fr); width: 100%; overflow-x: auto; scrollbar-width: none }
+.evo-tabs::-webkit-scrollbar { display: none }
 .evo-tabs button { padding: 10px 0; font-size: 12.5px; white-space: nowrap }
 
 /* Celebración de récord */

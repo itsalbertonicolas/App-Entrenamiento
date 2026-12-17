@@ -70,6 +70,7 @@ export default function Dashboard() {
               inbox.videos.length && `${inbox.videos.length} ${inbox.videos.length === 1 ? 'vídeo' : 'vídeos'} sin corregir`,
               inbox.forms.length && `${inbox.forms.length} ${inbox.forms.length === 1 ? 'formulario' : 'formularios'}`,
               inbox.drops.length && `${inbox.drops.length} ${inbox.drops.length === 1 ? 'cliente ha bajado' : 'clientes han bajado'} mucho`,
+              inbox.fees.length && `${inbox.fees.length} ${inbox.fees.length === 1 ? 'cuota vencida' : 'cuotas vencidas'}`,
             ].filter(Boolean).join(' · ')}</span>
           </span>
           <Icon name="next" size={18} />

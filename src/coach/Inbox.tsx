@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { must, supabase } from '../lib/supabase'
-import { shortDate, time } from '../lib/format'
+import { euros, shortDate, time } from '../lib/format'
 import { Icon } from '../ui/Icon'
 import { Loading, Sheet } from '../ui/bits'
 import { useToast } from '../ui/Toast'
@@ -82,6 +82,21 @@ export default function Inbox() {
           ))}
         </Group>
       )}
+      {inbox.fees.length > 0 && (
+        <Group title="Cuotas vencidas" note="Cuando registres el pago en la ficha, desaparece de aquí.">
+          {inbox.fees.map((f) => (
+            <Link key={f.athlete_id} to={`/entrenador/clientes/${f.athlete_id}?tab=pagos`} className="list-row press" style={{ textDecoration: 'none', color: 'inherit' }}>
+              <Dot color="#B45309" icon="euro" />
+              <span className="stack grow" style={{ ['--gap' as string]: '2px' }}>
+                <strong style={{ fontSize: 14 }}>{f.name}</strong>
+                <span className="small mute">{euros(f.amount)} · vencida hace {f.days} {f.days === 1 ? 'día' : 'días'}</span>
+              </span>
+              <span className="small" style={{ color: 'var(--blue)', fontWeight: 600 }}>Registrar</span>
+            </Link>
+          ))}
+        </Group>
+      )}
+
       {form && <FormAnswers f={form} canReview={inbox.reviewable} onClose={() => setForm(null)} onDone={() => { setForm(null); void reload() }} />}
     </div>
   )
