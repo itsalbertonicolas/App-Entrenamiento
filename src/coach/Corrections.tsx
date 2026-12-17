@@ -13,13 +13,18 @@ type Log = { id: string; performed_at: string; athlete_id: string; profiles: { f
 type SetLog = { id: string; exercise_id: string; set_number: number; weight: number | null; reps: number | null; rir: number | null; notes: string | null; exercises: { name: string; video_url: string | null } }
 type Corr = { id: string; exercise_id: string; body: string; seen_at: string | null; video_path: string | null }
 
+/** Texto de la corrección rápida (botón «👌 Correcta»). */
+const QUICK_OK = '👌 ¡Técnica correcta! Sigue así.'
+
 export default function Corrections() {
   const { profile } = useSession()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
   const [logs, setLogs] = useState<Log[] | null>(null)
-  const [onlyPending, setOnlyPending] = useState(true)
+  const [onlyPending, setOnlyPending] = useState(() => !params.get('cliente'))
   const sel = params.get('log')
+  const client = params.get('cliente') // en «Todos»: cliente elegido
+  const [clients, setClients] = useState<{ id: string; name: string; corrections: number; videos: number }[] | null>(null)
   const [sets, setSets] = useState<SetLog[]>([])
   const [corr, setCorr] = useState<Corr[]>([])
   const [editing, setEditing] = useState<string | null>(null)
@@ -28,10 +33,29 @@ export default function Corrections() {
   const [studio, setStudio] = useState<{ v: TechVideo; src: string } | null>(null)
 
   const loadLogs = useCallback(async () => {
-    const { data } = await supabase.from('workout_logs').select('id, performed_at, athlete_id, profiles(full_name), workouts(name), corrections(id), technique_videos(exercise_id)').order('performed_at', { ascending: false }).limit(60)
+    let q = supabase.from('workout_logs').select('id, performed_at, athlete_id, profiles(full_name), workouts(name), corrections(id), technique_videos(exercise_id)').order('performed_at', { ascending: false })
+    if (client) q = q.eq('athlete_id', client)
+    const { data } = await q.limit(client ? 300 : 60)
     setLogs((data ?? []) as never)
-  }, [])
+  }, [client])
   useEffect(() => { loadLogs() }, [loadLogs])
+
+  // «Todos»: primero la lista de clientes, con cuántas correcciones lleva cada uno
+  const loadClients = useCallback(async () => {
+    if (!profile) return
+    const [{ data: ps }, { data: ls }] = await Promise.all([
+      supabase.from('profiles').select('id, full_name').eq('coach_id', profile.id).neq('id', profile.id).order('full_name'),
+      supabase.from('workout_logs').select('athlete_id, corrections(id), technique_videos(id)').limit(5000),
+    ])
+    const count = new Map<string, { c: number; v: number }>()
+    for (const l of (ls ?? []) as { athlete_id: string; corrections: unknown[]; technique_videos: unknown[] }[]) {
+      const x = count.get(l.athlete_id) ?? { c: 0, v: 0 }
+      x.c += l.corrections.length; x.v += l.technique_videos.length
+      count.set(l.athlete_id, x)
+    }
+    setClients(((ps ?? []) as { id: string; full_name: string }[]).map((p) => ({ id: p.id, name: p.full_name, corrections: count.get(p.id)?.c ?? 0, videos: count.get(p.id)?.v ?? 0 })))
+  }, [profile])
+  useEffect(() => { if (!onlyPending) loadClients() }, [onlyPending, loadClients])
 
   const loadLog = useCallback(async () => {
     if (!sel) return
@@ -61,6 +85,19 @@ export default function Corrections() {
     setEditing(null); setText(''); loadLog(); loadLogs()
   }
 
+  /** Corrección rápida: técnica correcta, sin escribir nada. Sin exId, para todos los ejercicios que aún no tienen corrección. */
+  const [quick, setQuick] = useState(false)
+  async function quickOk(exIds: string[]) {
+    if (!exIds.length || !sel) return
+    setQuick(true)
+    try {
+      await must(supabase.from('corrections').insert(exIds.map((id) => ({ log_id: sel, exercise_id: id, coach_id: profile!.id, body: QUICK_OK }))))
+      const who = logs?.find((l) => l.id === sel)?.profiles.full_name.split(' ')[0]
+      toast(`👌 Marcado como correcto. ${who ?? 'El cliente'} recibirá una notificación.`)
+      setEditing(null); loadLog(); loadLogs()
+    } catch (e) { toast((e as Error).message) } finally { setQuick(false) }
+  }
+
   /** Quita el entreno de Correcciones: borra sus vídeos de técnica y sus correcciones (las series del cliente no se tocan). */
   async function removeLog(l: Log) {
     if (!window.confirm(`¿Eliminar los vídeos y correcciones de «${l.workouts?.name ?? 'Entrenamiento'}» de ${l.profiles.full_name}? No se puede deshacer.`)) return false
@@ -71,7 +108,8 @@ export default function Corrections() {
       await must(supabase.from('technique_videos').delete().eq('log_id', l.id))
       await Promise.all([...vs.map((v) => v.path), ...cs.flatMap((c) => (c.video_path ? [c.video_path] : []))].map((p) => removeMedia(p).catch(() => {})))
       setLogs((all) => all?.filter((x) => x.id !== l.id) ?? null)
-      if (sel === l.id) setParams({})
+      if (sel === l.id) setParams(client ? { cliente: client } : {})
+      if (!onlyPending) loadClients()
       toast('Eliminado')
       return true
     } catch (e) { toast((e as Error).message); return false }
@@ -91,14 +129,34 @@ export default function Corrections() {
     <div className="stack enter" style={{ ['--gap' as string]: '18px' }}>
       <div className="row between wrap">
         <h1 className="display h1">Correcciones</h1>
-        <div className="seg"><button aria-pressed={onlyPending} onClick={() => setOnlyPending(true)}>Pendientes</button><button aria-pressed={!onlyPending} onClick={() => setOnlyPending(false)}>Todos</button></div>
+        <div className="seg"><button aria-pressed={onlyPending} onClick={() => { setOnlyPending(true); setParams({}) }}>Pendientes</button><button aria-pressed={!onlyPending} onClick={() => { setOnlyPending(false); setParams({}) }}>Todos</button></div>
       </div>
       <div className="row wrap" style={{ alignItems: 'flex-start', ['--gap' as string]: '18px' }}>
         <div className={`stack ${sel ? 'hide-mobile' : ''}`} style={{ flex: '1 1 260px', ['--gap' as string]: '8px' }}>
-          {visible.length === 0 && <div className="card empty">{onlyPending ? 'No hay vídeos de técnica pendientes. ¡Bien!' : 'Aún no hay entrenos.'}</div>}
+          {!onlyPending && !client && !sel ? (
+            <>
+              {!clients ? <Loading /> : clients.length === 0 ? <div className="card empty">Aún no tienes clientes.</div> : clients.map((c) => (
+                <button key={c.id} className="row between press" onClick={() => setParams({ cliente: c.id })}
+                  style={{ width: '100%', textAlign: 'left', borderRadius: 16, padding: 14, background: '#fff', color: 'var(--ink)', ['--gap' as string]: '10px' }}>
+                  <span className="stack" style={{ ['--gap' as string]: '2px', minWidth: 0 }}>
+                    <strong style={{ fontSize: 14 }}>{c.name}</strong>
+                    <span className="small mute">{c.corrections} {c.corrections === 1 ? 'corrección' : 'correcciones'}{c.videos ? ` · 🎥 ${c.videos} ${c.videos === 1 ? 'vídeo' : 'vídeos'}` : ''}</span>
+                  </span>
+                  <span className="mute" aria-hidden="true">›</span>
+                </button>
+              ))}
+            </>
+          ) : (<>
+          {!onlyPending && client && (
+            <div className="row between" style={{ ['--gap' as string]: '8px' }}>
+              <button className="small mute" onClick={() => setParams({})}>‹ Todos los clientes</button>
+              <span className="small" style={{ fontWeight: 700 }}>{clients?.find((c) => c.id === client)?.name ?? ''} · {logs.reduce((a, l) => a + l.corrections.length, 0)} correcciones</span>
+            </div>
+          )}
+          {visible.length === 0 && <div className="card empty">{onlyPending ? 'No hay vídeos de técnica pendientes. ¡Bien!' : 'Este cliente aún no tiene vídeos ni correcciones.'}</div>}
           {visible.map((l) => (
             <SwipeRow key={l.id} onDelete={() => removeLog(l)}>
-            <button className="stack press" onClick={() => setParams({ log: l.id })}
+            <button className="stack press" onClick={() => setParams(client ? { cliente: client, log: l.id } : { log: l.id })}
               style={{ width: '100%', textAlign: 'left', borderRadius: 16, padding: 14, ['--gap' as string]: '4px', background: l.id === sel ? 'var(--blue)' : '#fff', color: l.id === sel ? '#fff' : 'var(--ink)' }}>
               <span className="row between"><strong style={{ fontSize: 14 }}>{l.profiles.full_name}</strong><span className="tiny" style={{ fontWeight: 700 }}>{l.corrections.length ? 'Corregido' : l.technique_videos?.some((v) => v.exercise_id) ? 'Pendiente' : ''}</span></span>
               <span className="small" style={{ opacity: .75 }}>{l.workouts?.name ?? 'Entrenamiento'} · {shortDate(l.performed_at)}{l.technique_videos?.length ? ` · 🎥 ${l.technique_videos.length} vídeo${l.technique_videos.length > 1 ? 's' : ''}` : ''}</span>
@@ -106,12 +164,21 @@ export default function Corrections() {
             </SwipeRow>
           ))}
           {visible.length > 0 && <span className="tiny mute" style={{ textAlign: 'center' }}>Desliza a la izquierda para eliminar</span>}
+          </>)}
         </div>
         {cur && (
           <div className="stack" style={{ flex: '3 1 420px', minWidth: 0, ['--gap' as string]: '12px' }} key={sel}>
-            <button className="small mute hide-desktop" style={{ alignSelf: 'flex-start' }} onClick={() => setParams({})}>‹ Volver</button>
+            <button className="small mute hide-desktop" style={{ alignSelf: 'flex-start' }} onClick={() => setParams(client ? { cliente: client } : {})}>‹ Volver</button>
             <div className="stack" style={{ ['--gap' as string]: '2px' }}><strong style={{ fontSize: 18 }}>{cur.profiles.full_name} · {cur.workouts?.name ?? 'Entrenamiento'}</strong>
               <span className="small mute" style={{ textTransform: 'capitalize' }}>{longDate(cur.performed_at)}</span></div>
+            {(() => {
+              const left = [...byEx.keys()].filter((id) => !corr.some((x) => x.exercise_id === id))
+              return left.length > 1 && (
+                <button className="btn" disabled={quick} onClick={() => quickOk(left)} style={{ alignSelf: 'flex-start', background: '#16A34A' }}>
+                  👌 Todo correcto ({left.length} ejercicios)
+                </button>
+              )
+            })()}
             {byEx.size === 0 && <div className="card empty small">Este entreno no tiene series registradas.</div>}
             {[...byEx.entries()].map(([exId, list]) => {
               const c = corr.filter((x) => x.exercise_id === exId)
@@ -119,7 +186,12 @@ export default function Corrections() {
                 <section key={exId} className="card stack enter">
                   <div className="row between wrap">
                     <strong>{list[0]!.exercises.name}</strong>
-                    {editing !== exId && <button className="btn sm" onClick={() => { setEditing(exId); setText('') }}>{c.length ? 'Añadir corrección' : 'Corregir'}</button>}
+                    {editing !== exId && (
+                      <span className="row" style={{ ['--gap' as string]: '6px' }}>
+                        {!c.some((x) => x.body === QUICK_OK) && <button className="btn sm" disabled={quick} onClick={() => quickOk([exId])} style={{ background: '#16A34A' }}>👌 Correcta</button>}
+                        <button className="btn sm ghost" onClick={() => { setEditing(exId); setText('') }}>{c.length ? 'Añadir corrección' : 'Corregir'}</button>
+                      </span>
+                    )}
                   </div>
                   <div className="row wrap" style={{ ['--gap' as string]: '6px' }}>
                     {list.map((s) => <span key={s.id} className="small" style={{ background: 'var(--bg)', borderRadius: 10, padding: '8px 10px' }}>S{s.set_number}: {num(s.weight)} kg × {s.reps ?? '—'}{s.rir != null ? ` · RIR ${num(s.rir)}` : ''}</span>)}
