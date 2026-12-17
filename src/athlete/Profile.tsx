@@ -1,5 +1,5 @@
 import { startTour } from '../ui/Tour'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSession } from '../lib/session'
 import { must, supabase, upload, signedUrl, removeMedia } from '../lib/supabase'
@@ -7,7 +7,7 @@ import { loadCustomSound, playBuffer, playImpacts, unlockAudio } from '../lib/sf
 import { Avatar, Sheet, Switch } from '../ui/bits'
 import { useToast } from '../ui/Toast'
 import { BUILD } from '../lib/updater'
-import { disablePush, enablePush, pushOn, pushSupported } from '../lib/push'
+import { disablePush, enablePush, generateVapid, pushOn, pushSupported, serverKey } from '../lib/push'
 
 const PREFS = [['entreno', 'Recordatorio de entreno'], ['mensajes', 'Mensajes'], ['correcciones', 'Correcciones'], ['revisiones', 'Revisiones']] as const
 
@@ -80,6 +80,7 @@ export default function Profile() {
         <div className="field"><label htmlFor="pp">Nueva contraseña</label>
           <div className="row"><input id="pp" className="input" type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} /><button className="btn sm" onClick={changePass} disabled={!pass}>Cambiar</button></div></div>
       </section>
+      {profile.role === 'coach' && <PushSetup />}
       <section className="card" style={{ padding: '6px 16px' }}>
         <div className="small mute" style={{ padding: '12px 0 4px' }}>Notificaciones</div>
         {PREFS.map(([k, l]) => (
@@ -126,5 +127,36 @@ export default function Profile() {
       <button className="btn white" style={{ color: '#C2410C' }} onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
       <span className="tiny mute" style={{ textAlign: 'center' }}>Versión del {new Date(BUILD).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
     </Sheet>
+  )
+}
+
+/** Solo para el entrenador, mientras el servidor no tenga claves: genera las claves de las notificaciones push en este navegador. */
+function PushSetup() {
+  const toast = useToast()
+  const [ready, setReady] = useState<boolean | null>(null)
+  const [keys, setKeys] = useState<{ publicKey: string; privateKey: string } | null>(null)
+  useEffect(() => { serverKey().then((k) => setReady(!!k)) }, [])
+  if (ready !== false) return null
+  const copy = async (v: string) => { await navigator.clipboard.writeText(v); toast('Copiado') }
+  return (
+    <section className="card stack" style={{ ['--gap' as string]: '10px' }}>
+      <div className="stack" style={{ ['--gap' as string]: '2px' }}>
+        <strong>Configurar los avisos con la app cerrada</strong>
+        <span className="small mute">Solo hay que hacerlo una vez. Las claves se crean en tu móvil y no se guardan en ningún sitio: pégalas en Cloudflare.</span>
+      </div>
+      {!keys ? <button className="btn" onClick={async () => setKeys(await generateVapid())}>Generar claves</button> : (
+        <>
+          <span className="small">En Cloudflare → Workers y Pages → app-entrenamiento → Configuración → Variables y secretos, añade dos <strong>secretos</strong> en Producción:</span>
+          {([['VAPID_PUBLIC', keys.publicKey], ['VAPID_PRIVATE', keys.privateKey]] as const).map(([n, v]) => (
+            <div key={n} className="stack" style={{ ['--gap' as string]: '4px' }}>
+              <span className="tiny mute">{n}</span>
+              <div className="row"><span className="grow small" style={{ background: 'var(--bg)', padding: '10px 12px', borderRadius: 12, fontFamily: 'ui-monospace, monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v}</span>
+                <button className="btn sm" onClick={() => copy(v)}>Copiar</button></div>
+            </div>
+          ))}
+          <span className="small mute">Después vuelve a desplegar la última versión (Despliegues → Reintentar) y este recuadro desaparecerá. Si cierras esta pantalla antes de copiarlas, genera unas nuevas.</span>
+        </>
+      )}
+    </section>
   )
 }

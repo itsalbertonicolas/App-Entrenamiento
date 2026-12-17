@@ -1,7 +1,5 @@
 import { supabase } from './supabase'
 
-/** Clave pública VAPID (la misma que VAPID_PUBLIC en wrangler.toml). */
-const VAPID_PUBLIC = 'BEPR8nPsgYCG_0s766dp_DuRhol06ig51yC5Vr-oMI40p8sOIF2EKCNJXuBLe0HLIgUWTvDY-peyfHfHPS0blXI'
 const FLAG = 'doryoku-push'
 
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
@@ -10,7 +8,21 @@ export const needsInstall = () => /iPhone|iPad|iPod/.test(navigator.userAgent) &
 /** Este móvil ya recibe avisos push (para no duplicar los avisos que muestra la app abierta). */
 export const pushOn = () => localStorage.getItem(FLAG) === 'on'
 
-const key = () => Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
+const b64uDec = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0))
+const b64uEnc = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+
+/** Clave pública VAPID que guarda Cloudflare, o null si aún no está configurada. */
+export async function serverKey(): Promise<string | null> {
+  try { const r = await fetch('/api/push'); return r.ok ? ((await r.json()) as { publicKey: string }).publicKey : null } catch { return null }
+}
+
+/** Genera en este navegador un par de claves VAPID nuevo para pegarlas en Cloudflare (nunca salen del móvil). */
+export async function generateVapid() {
+  const k = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair
+  const publicKey = b64uEnc((await crypto.subtle.exportKey('raw', k.publicKey)) as ArrayBuffer)
+  const privateKey = (await crypto.subtle.exportKey('jwk', k.privateKey)).d!
+  return { publicKey, privateKey }
+}
 
 async function save(sub: PushSubscription, userId: string) {
   const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
@@ -24,8 +36,12 @@ export async function enablePush(userId: string) {
   if (!pushSupported()) throw new Error('Este navegador no permite avisos con la app cerrada.')
   const perm = await Notification.requestPermission()
   if (perm !== 'granted') throw new Error('Has bloqueado las notificaciones. Actívalas en los ajustes del móvil para esta app.')
+  const pk = await serverKey()
+  if (!pk) throw new Error('Las notificaciones push aún no están configuradas en el servidor. Avisa a Alberto.')
   const reg = await navigator.serviceWorker.ready
-  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key() }))
+  let sub = await reg.pushManager.getSubscription()
+  if (sub && b64uEnc(sub.options.applicationServerKey!) !== pk) { await sub.unsubscribe(); sub = null } // las claves han cambiado
+  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uDec(pk) })
   await save(sub, userId)
   localStorage.setItem(FLAG, 'on')
 }

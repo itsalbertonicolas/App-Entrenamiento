@@ -1,10 +1,14 @@
 import { type Env, json } from '../_lib'
 import { type PushSub, sendPush } from '../_push'
 
+// GET /api/push  ->  { publicKey }  (la app la necesita para suscribir el móvil)
+export const onRequestGet = async ({ env }: { env: Env }) =>
+  env.VAPID_PUBLIC && env.VAPID_PRIVATE ? json({ publicKey: env.VAPID_PUBLIC }) : json({ error: 'Faltan VAPID_PUBLIC y VAPID_PRIVATE en Cloudflare' }, 503)
+
 // POST /api/push  { id }  — lo llama Supabase al guardar un aviso (ver supabase/migrations/0014_notificaciones_push.sql).
 // No necesita clave: push_take solo entrega los datos de un aviso recién creado y una sola vez.
 export const onRequestPost = async ({ request, env }: { request: Request; env: Env }) => {
-  if (!env.VAPID_PUBLIC || !env.VAPID_PRIVATE) return json({ error: 'Falta configurar VAPID_PRIVATE en Cloudflare' }, 500)
+  if (!env.VAPID_PUBLIC || !env.VAPID_PRIVATE) return json({ error: 'Faltan VAPID_PUBLIC y VAPID_PRIVATE en Cloudflare' }, 500)
   const { id } = (await request.json().catch(() => ({}))) as { id?: string }
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: 'Falta el id' }, 400)
   const rpc = (fn: string, args: unknown) => fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
