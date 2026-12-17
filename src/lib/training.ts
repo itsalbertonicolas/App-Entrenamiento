@@ -55,7 +55,7 @@ export function useRecords(athleteId: string | undefined) {
   const [recs, setRecs] = useState<PersonalRecord[] | null>(null)
   useEffect(() => {
     if (!athleteId) return
-    supabase.from('set_logs').select('exercise_id, set_number, weight, reps, rir, log_id, exercises(name), workout_logs!inner(performed_at, athlete_id)')
+    supabase.from('set_logs').select('exercise_id, set_number, weight, reps, rir, log_id, exercises!set_logs_exercise_id_fkey(name), workout_logs!inner(performed_at, athlete_id)')
       .eq('workout_logs.athlete_id', athleteId)
       .then(({ data }) => {
         const by = new Map<string, PersonalRecord & { logs: Set<string> }>()

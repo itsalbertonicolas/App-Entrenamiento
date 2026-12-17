@@ -9,7 +9,7 @@ async function authHeaders() {
 export async function downloadMyData(userId: string) {
   const q = async (table: string, col = 'athlete_id', select = '*') => (await supabase.from(table).select(select).eq(col, userId)).data ?? []
   const [profile, intake, calendar, logs, metrics, photos, messages, activities, payments, videos] = await Promise.all([
-    q('profiles', 'id'), q('intake_forms'), q('calendar_items'), q('workout_logs', 'athlete_id', '*, workouts(name), set_logs(*, exercises(name))'),
+    q('profiles', 'id'), q('intake_forms'), q('calendar_items'), q('workout_logs', 'athlete_id', '*, workouts(name), set_logs(*, exercises!set_logs_exercise_id_fkey(name))'),
     q('body_metrics'), q('progress_photos'), q('messages'), q('activities'), q('payments'), q('technique_videos'),
   ])
   const data = {
