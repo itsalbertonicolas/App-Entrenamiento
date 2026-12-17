@@ -60,7 +60,7 @@ function Summary({ p, onChange, isMe }: { p: Profile; onChange: () => void; isMe
     await must(supabase.from('profiles').update({ status: s, ended_at: s === 'baja' ? new Date().toISOString() : null }).eq('id', p.id))
     toast('Estado actualizado'); onChange()
   }
-  const LABELS: Record<string, string> = { nombre: 'Nombre', nacimiento: 'Nacimiento', altura: 'Altura (cm)', telefono: 'Teléfono', objetivo: 'Objetivo', dias: 'Días por semana', lugar: 'Dónde entrena', lesiones: 'Lesiones', experiencia: 'Experiencia', salud: 'Otros' }
+  const LABELS: Record<string, string> = { nombre: 'Nombre', nacimiento: 'Nacimiento', altura: 'Altura (cm)', telefono: 'Teléfono', objetivo: 'Objetivo', dias: 'Días por semana', lugar: 'Dónde entrena', lesiones: 'Lesiones', experiencia: 'Experiencia', salud: 'Otros', peso: 'Peso inicial (kg)', parq_resultado: 'PAR-Q (salud)', salud_declarada: 'Declara que su información de salud es cierta' }
   return (
     <div className="auto-grid" style={{ ['--min' as string]: '300px', alignItems: 'start' }}>
       {!isMe && (
@@ -76,6 +76,7 @@ function Summary({ p, onChange, isMe }: { p: Profile; onChange: () => void; isMe
       )}
       <section className="card stack" style={{ ['--gap' as string]: '4px' }}>
         <span className="h2" style={{ fontSize: 15, paddingBottom: 6 }}>Formulario inicial</span>
+        {intake?.parq_resultado?.startsWith('Necesita') && <span className="small" style={{ background: 'var(--warn-soft)', color: 'var(--warn-deep)', borderRadius: 12, padding: '10px 12px', fontWeight: 600 }}>Ha respondido Sí en el PAR-Q: pídele el visto bueno de su médico antes de empezar.</span>}
         {!intake ? <span className="small mute">No lo ha rellenado todavía.</span> :
           Object.entries(LABELS).filter(([k]) => intake[k]).map(([k, l]) => (
             <div key={k} className="stack" style={{ padding: '8px 0', borderTop: '1px solid var(--line-2)', ['--gap' as string]: '2px' }}>

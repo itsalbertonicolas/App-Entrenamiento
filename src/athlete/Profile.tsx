@@ -1,3 +1,4 @@
+import { startTour } from '../ui/Tour'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSession } from '../lib/session'
@@ -111,6 +112,7 @@ export default function Profile() {
           {sound && <button className="btn sm ghost" onClick={removeSound}>Quitar</button>}
         </div>
       </section>
+      {profile.role === 'client' && <button className="btn white" onClick={() => { startTour(); nav('/') }}>Ver otra vez el tour de la app</button>}
       <button className="btn white" style={{ color: '#C2410C' }} onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
       <span className="tiny mute" style={{ textAlign: 'center' }}>Versión del {new Date(BUILD).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
     </Sheet>

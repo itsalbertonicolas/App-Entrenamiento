@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 
-export default function Login({ title = 'Entra en tu cuenta', inviteToken }: { title?: string; inviteToken?: string }) {
-  const [mode, setMode] = useState<'in' | 'up'>(inviteToken ? 'up' : 'in')
+export default function Login({ title = 'Entra en tu cuenta', inviteToken, startMode }: { title?: string; inviteToken?: string; startMode?: 'in' | 'up' }) {
+  const [mode, setMode] = useState<'in' | 'up'>(startMode ?? (inviteToken ? 'up' : 'in'))
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [pass, setPass] = useState('')
@@ -34,7 +34,7 @@ export default function Login({ title = 'Entra en tu cuenta', inviteToken }: { t
           <span className="stack" style={{ ['--gap' as string]: '0px' }}><strong style={{ fontSize: 17, letterSpacing: '.04em' }}>DORYOKU</strong><span className="small mute">努力 · esfuerzo constante</span></span>
         </div>
         <h1 className="display" style={{ fontSize: 32 }}>{title}</h1>
-        {inviteToken && <p className="mute" style={{ margin: 0 }}>Tu entrenador te ha invitado. Crea tu cuenta para empezar.</p>}
+        {inviteToken && mode === 'up' && <p className="mute" style={{ margin: 0 }}>Tu entrenador te ha invitado. Crea tu cuenta para empezar.</p>}
       </div>
       <form className="stack enter-2" onSubmit={submit}>
         {mode === 'up' && (

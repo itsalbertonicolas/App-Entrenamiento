@@ -41,7 +41,7 @@ export default function Home() {
 
   return (
     <main className="page stack" style={{ ['--gap' as string]: '18px' }}>
-      <section className="card stack enter" style={{ ['--gap' as string]: '18px', borderRadius: 26 }}>
+      <section data-tour="week" className="card stack enter" style={{ ['--gap' as string]: '18px', borderRadius: 26 }}>
         <div className="row" style={{ ['--gap' as string]: '18px' }}>
           <Ring pct={adh.pct} label={`Cumplimiento semanal ${Math.round(adh.pct)}%`} />
           <div className="stack" style={{ ['--gap' as string]: '4px' }}>
@@ -75,7 +75,7 @@ export default function Home() {
       </section>
 
       {todayWorkout && (
-        <Link to={`/entreno/${todayWorkout.id}`} className="card row press enter" style={{ textDecoration: 'none', color: '#fff', background: 'linear-gradient(135deg, var(--blue), #1D4ED8)', borderRadius: 22, ['--gap' as string]: '14px' }}>
+        <Link data-tour="today" to={`/entreno/${todayWorkout.id}`} className="card row press enter" style={{ textDecoration: 'none', color: '#fff', background: 'linear-gradient(135deg, var(--blue), #1D4ED8)', borderRadius: 22, ['--gap' as string]: '14px' }}>
           <span className="avatar" style={{ width: 44, height: 44, background: 'rgba(255,255,255,.18)', color: '#fff', flexShrink: 0 }}><Icon name="dumbbell" size={22} /></span>
           <span className="stack grow" style={{ ['--gap' as string]: '2px' }}>
             <span className="tiny" style={{ opacity: .85 }}>Hoy te toca</span>

@@ -5,6 +5,7 @@ import { Icon } from '../ui/Icon'
 import { useSession } from '../lib/session'
 import { Avatar } from '../ui/bits'
 import { useUnread } from '../lib/notify'
+import Tour, { tourPending } from '../ui/Tour'
 
 export default function AthleteShell() {
   const { profile } = useSession()
@@ -12,6 +13,7 @@ export default function AthleteShell() {
   const loc = useLocation()
   const [params] = useSearchParams()
   const [adding, setAdding] = useState(false)
+  const [tour, setTour] = useState(tourPending)
   if (!profile) return null
   const showFab = loc.pathname === '/' || loc.pathname === '/agenda'
   return (
@@ -29,14 +31,15 @@ export default function AthleteShell() {
       </header>
       <Outlet />
       </div></div>
-      {showFab && <button className="fab pop" aria-label="Registrar actividad" onClick={() => setAdding(true)}><Icon name="plus" size={28} stroke={2.6} /></button>}
+      {showFab && <button data-tour="fab" className="fab pop" aria-label="Registrar actividad" onClick={() => setAdding(true)}><Icon name="plus" size={28} stroke={2.6} /></button>}
       {adding && <ActivitySheet athleteId={profile.id} date={loc.pathname === '/agenda' ? params.get('d') ?? undefined : undefined} onClose={() => setAdding(false)} />}
       <nav className="tabbar" aria-label="Secciones">
         <NavLink to="/" end><Icon name="home" /><span>Inicio</span></NavLink>
-        <NavLink to="/agenda"><Icon name="calendar" /><span>Agenda</span></NavLink>
-        <NavLink to="/evolucion"><Icon name="chart" /><span>Evolución</span></NavLink>
-        <NavLink to="/mensajes"><Icon name="chat" /><span>Mensajes</span>{unread > 0 && <span className="badge">{unread}</span>}</NavLink>
+        <NavLink data-tour="agenda" to="/agenda"><Icon name="calendar" /><span>Agenda</span></NavLink>
+        <NavLink data-tour="evolucion" to="/evolucion"><Icon name="chart" /><span>Evolución</span></NavLink>
+        <NavLink data-tour="mensajes" to="/mensajes"><Icon name="chat" /><span>Mensajes</span>{unread > 0 && <span className="badge">{unread}</span>}</NavLink>
       </nav>
+      {tour && loc.pathname === '/' && <Tour onClose={() => setTour(false)} />}
     </div>
   )
 }

@@ -398,3 +398,62 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical }
 @keyframes starPop { 0% { transform: scale(.4) rotate(-20deg) } 60% { transform: scale(1.35) rotate(8deg) } 100% { transform: scale(1) rotate(0) } }
 @keyframes starRing { from { opacity: 1; transform: scale(.3) } to { opacity: 0; transform: scale(1.6) } }
 @keyframes starSpark { 0% { opacity: 0; transform: scale(.3) } 30% { opacity: 1 } 100% { opacity: 0; transform: scale(1.5) } }
+
+/* Onboarding: una pregunta por pantalla, estilo limpio con DM Sans */
+.onb { --ink-onb: #1F1D1B; --mute-onb: #6F6A64; --soft-onb: #F3F3F2; --line-onb: #E7E6E4;
+  min-height: 100dvh; max-width: 520px; margin: 0 auto; background: #fff; color: var(--ink-onb); font-family: 'DM Sans', Inter, system-ui, sans-serif;
+  display: flex; flex-direction: column; gap: 18px; padding: calc(env(safe-area-inset-top) + 26px) 26px calc(env(safe-area-inset-bottom) + 26px) }
+html:has(.onb), body:has(.onb) { background: #fff }
+.onb-top { display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--mute-onb) }
+.onb-back { font-size: 26px; line-height: 1; color: var(--mute-onb); width: 32px; height: 32px; margin-left: -6px }
+.onb-prog { flex: 1; height: 3px; border-radius: 2px; background: var(--line-onb); overflow: hidden }
+.onb-prog i { display: block; height: 100%; background: var(--ink-onb); border-radius: 2px; transition: width .4s var(--ease) }
+.onb-body { flex: 1; display: flex; flex-direction: column; min-height: 0 }
+.onb-in-r { animation: slideL .38s var(--ease) both } .onb-in-l { animation: slideR .38s var(--ease) both }
+.onb-mid { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 24px }
+.onb-ic { border-radius: 50%; background: var(--soft-onb); display: flex; align-items: center; justify-content: center; color: var(--ink-onb); flex: none }
+.onb-q { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2 }
+.onb-sub { margin: -10px 0 0; font-size: 15px; color: var(--mute-onb); line-height: 1.45 }
+.onb-input { width: 100%; max-width: 330px; border: 0; border-bottom: 1.5px solid var(--line-onb); padding: 8px 0 10px; font: 500 24px 'DM Sans', sans-serif; text-align: center; background: none; outline: none; color: var(--ink-onb); border-radius: 0 }
+.onb-input:focus { border-color: var(--ink-onb) }
+.onb-input::placeholder { color: #B9B5B0 }
+.onb-num { display: flex; align-items: center; gap: 18px }
+.onb-num > button { width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--line-onb); font-size: 22px; color: var(--mute-onb) }
+.onb-num-v { display: flex; align-items: baseline; gap: 6px }
+.onb-num-v input { width: 120px; border: 0; background: none; font: 500 54px 'DM Sans', sans-serif; letter-spacing: -.03em; text-align: right; outline: none; color: var(--ink-onb); padding: 0 }
+.onb-num-v small { font-size: 16px; color: var(--mute-onb) }
+.onb-opts { display: flex; flex-direction: column; gap: 10px; width: 100% }
+.onb-opts button, .onb-circles button { background: var(--soft-onb); font-weight: 500; transition: background .2s, color .2s, transform .15s }
+.onb-opts button { height: 56px; border-radius: 28px; font-size: 16px }
+.onb-circles { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center }
+.onb-circles button { width: 52px; height: 52px; border-radius: 50%; font-size: 17px }
+.onb .sel { background: var(--ink-onb) !important; color: #fff !important; border-color: var(--ink-onb) !important }
+.onb-opts button:active, .onb-circles button:active, .onb-cta:active { transform: scale(.97) }
+.onb-cta { height: 56px; border-radius: 28px; background: var(--ink-onb); color: #fff; font-size: 16px; font-weight: 500; flex: none; transition: opacity .2s, transform .15s }
+.onb-cta:disabled { opacity: .35 }
+.onb-pq { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line-onb); font-size: 14px; line-height: 1.35 }
+.onb-pq > span { flex: 1 }
+.onb-pq > div { display: flex; gap: 6px }
+.onb-pq button { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--soft-onb); font-size: 13px; font-weight: 500 }
+.onb-note { margin: 0; background: #FFF4EC; color: #7C2D12; border-radius: 16px; padding: 12px 14px; font-size: 13px; line-height: 1.45 }
+.onb-field { display: flex; flex-direction: column; gap: 6px; text-align: left }
+.onb-field label { font-size: 13px; color: var(--mute-onb) }
+.onb-field input { border: 0; border-bottom: 1.5px solid var(--line-onb); padding: 8px 0; font: 18px 'DM Sans', sans-serif; outline: none; background: none; border-radius: 0; color: var(--ink-onb) }
+.onb-field input:focus { border-color: var(--ink-onb) }
+.onb-ck { display: flex; gap: 12px; align-items: flex-start; text-align: left; font-size: 14px; line-height: 1.4 }
+.onb-ck i { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #CFCBC6; display: flex; align-items: center; justify-content: center; color: #fff; font-style: normal; font-size: 12px; font-weight: 700 }
+
+/* Tour guiado */
+.tour { position: fixed; inset: 0; z-index: 200 }
+.tour-blur { position: absolute; inset: 0; background: rgba(40,40,40,.28); backdrop-filter: blur(7px) grayscale(.8); -webkit-backdrop-filter: blur(7px) grayscale(.8); animation: fade .35s ease both; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat }
+.tour-ring { position: absolute; border: 2.5px solid #fff; pointer-events: none; animation: tourPulse 1.6s ease-in-out infinite; transition: all .35s var(--ease) }
+@keyframes tourPulse { 0%,100% { box-shadow: 0 0 0 3px rgba(255,255,255,.55) } 50% { box-shadow: 0 0 0 10px rgba(255,255,255,.15) } }
+.tour-tip { position: absolute; background: #fff; border-radius: 24px; padding: 18px 20px; box-shadow: 0 20px 50px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 6px; font-family: 'DM Sans', Inter, sans-serif; color: #1F1D1B }
+.tour-tip h3 { margin: 0; font-size: 19px; font-weight: 500 }
+.tour-tip p { margin: 0; font-size: 14.5px; line-height: 1.45; color: #3A3632 }
+.tour-k { font-size: 12px; color: #6F6A64; font-weight: 500 }
+.tour-arrow { position: absolute; width: 18px; height: 18px; background: #fff; transform: rotate(45deg); border-radius: 3px }
+.tour-act { display: flex; justify-content: space-between; align-items: center; margin-top: 8px }
+.tour-act > button:first-child { font-size: 14px; color: #6F6A64; padding: 10px 0 }
+.tour-next { height: 42px; padding: 0 20px; border-radius: 21px; background: #1F1D1B; color: #fff; font-size: 14px; font-weight: 500 }
+@media (prefers-reduced-motion: reduce) { .tour-ring { animation: none } .onb-in-r, .onb-in-l { animation: none } }
